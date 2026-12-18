@@ -1,15 +1,21 @@
 package com.skytouch.execution
 
 import android.accessibilityservice.AccessibilityService
+import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import com.skytouch.perception.UiTreeReader
+import com.skytouch.perception.UiSnapshot
 
 class SkyAccessibilityService : AccessibilityService() {
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    private val reader = UiTreeReader()
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) { latestSnapshot = reader.read(this) }
     override fun onInterrupt() = Unit
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        latestSnapshot = reader.read(this)
     }
 
     override fun onDestroy() {
@@ -17,12 +23,80 @@ class SkyAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
+    fun refreshScreen(): UiSnapshot = reader.read(this).also { latestSnapshot = it }
     fun back(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
     fun home(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
     fun recents(): Boolean = performGlobalAction(GLOBAL_ACTION_RECENTS)
 
+    /** IDs are short-lived and valid only for the most recently read screen. */
+    fun clickElement(id: Int): Boolean = withNode(id) { node ->
+        if (!node.isClickable) node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        else node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    fun typeIntoFocusedField(value: String): Boolean {
+        if (value.length > 2000 || value.contains(Regex("[\\u0000-\\u0008]"))) return false
+        val root = rootInActiveWindow ?: return false
+        return try {
+            val focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+            try {
+                if (!focus.isEditable || focus.isPassword) return false
+                val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
+                focus.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+            } finally { focus.recycle() }
+        } finally { root.recycle() }
+    }
+
+    fun scrollScreen(direction: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        return try {
+            val target = findScrollable(root) ?: return false
+            try {
+                target.performAction(if (direction == "up") AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            } finally { target.recycle() }
+        } finally { root.recycle() }
+    }
+
+    private fun findScrollable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.isScrollable) return AccessibilityNodeInfo.obtain(node)
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val found = try { findScrollable(child) } finally { child.recycle() }
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun withNode(id: Int, action: (AccessibilityNodeInfo) -> Boolean): Boolean {
+        if (id !in 0..89) return false
+        val root = rootInActiveWindow ?: return false
+        return try {
+            var index = 0
+            fun visit(node: AccessibilityNodeInfo, depth: Int): Boolean? {
+                if (depth > 18) return null
+                val rect = android.graphics.Rect()
+                node.getBoundsInScreen(rect)
+                val qualifies = (node.text?.isNotBlank() == true && !node.isPassword && !node.isEditable) ||
+                    node.contentDescription?.isNotBlank() == true || node.isClickable || node.isEditable || node.isScrollable
+                if (qualifies) {
+                    if (index == id) return action(node)
+                    index++
+                }
+                for (i in 0 until node.childCount) {
+                    val child = node.getChild(i) ?: continue
+                    val result = try { visit(child, depth + 1) } finally { child.recycle() }
+                    if (result != null) return result
+                }
+                return null
+            }
+            visit(root, 0) ?: false
+        } finally { root.recycle() }
+    }
+
     companion object {
         @Volatile var instance: SkyAccessibilityService? = null
+            private set
+        @Volatile var latestSnapshot: UiSnapshot = UiSnapshot(emptyList(), 0)
             private set
     }
 }
