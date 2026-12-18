@@ -22,6 +22,7 @@ import com.skytouch.core.CommandRouter
 import com.skytouch.core.LocalCommand
 import com.skytouch.execution.GestureExecutor
 import com.skytouch.files.PdfCreator
+import com.skytouch.files.SafeDownloader
 import com.skytouch.voice.ElevenLabsVoice
 import kotlinx.coroutines.delay
 import com.skytouch.data.SettingsStore
@@ -190,7 +191,7 @@ class FloatingOverlayService : Service() {
 
     private fun showStatus(message: String) {
         statusView?.text = message
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()\n        if (message.startsWith("PDF saved") || message.startsWith("Text entered") || message.startsWith("Download started") || message.startsWith("Task paused")) {\n            serviceScope.launch { runCatching { speech?.speak(message) } }\n        }
     }
 
     override fun onDestroy() {
