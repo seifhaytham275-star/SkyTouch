@@ -162,7 +162,14 @@ class FloatingOverlayService : Service() {
         when (val command = CommandRouter.route(raw)) {
             is LocalCommand.OpenApp -> {
                 val opened = AppLauncher(this).launch(command.name)
-                showStatus(if (opened) "Opened ${command.name}" else "App not found: ${command.name}")
+                if (opened) {
+                    showStatus("Opened ${command.name}")
+                } else {
+                    pendingInstallName = command.name
+                    pendingInstallPackage = null
+                    pendingInstallGoal = raw
+                    showInstallSuggestion(command.name, "This app is not installed. Open its Google Play listing?")
+                }
             }
             LocalCommand.Back -> runNavigation("back")
             LocalCommand.Home -> runNavigation("home")
