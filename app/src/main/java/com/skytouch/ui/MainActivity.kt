@@ -60,6 +60,8 @@ class MainActivity : ComponentActivity() {
         var apiKey by remember { mutableStateOf(initial.apiKey) }
         var model by remember { mutableStateOf(initial.model) }
         var language by remember { mutableStateOf(initial.language) }
+        var elevenLabsKey by remember { mutableStateOf(initial.elevenLabsKey) }
+        var elevenLabsVoiceId by remember { mutableStateOf(initial.elevenLabsVoiceId) }
         var status by remember { mutableStateOf("Ready • جاهز") }
 
         MaterialTheme(colorScheme = darkColorScheme(
@@ -100,9 +102,12 @@ class MainActivity : ComponentActivity() {
                 OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("API key") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = language, onValueChange = { language = it }, label = { Text("Language: auto / ar-EG / en-US") }, modifier = Modifier.fillMaxWidth())
+                Text("ElevenLabs voice • الصوت", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(value = elevenLabsKey, onValueChange = { elevenLabsKey = it }, label = { Text("ElevenLabs API key") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = elevenLabsVoiceId, onValueChange = { elevenLabsVoiceId = it }, label = { Text("Female voice ID") }, modifier = Modifier.fillMaxWidth())
                 Button(
                     onClick = {
-                        store.save(AgentSettings(provider, baseUrl, apiKey, model, language, 12))
+                        store.save(AgentSettings(provider, baseUrl, apiKey, model, language, 12, elevenLabsKey, elevenLabsVoiceId))
                         status = "Settings encrypted and saved"
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -136,7 +141,7 @@ class MainActivity : ComponentActivity() {
                         Text("Status: $status", color = Color(0xFF55D6BE))
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Commands: open [app], back, home, recents, stop. Reading other apps' screen content and arbitrary app actions are disabled in this privacy-preserving release.",
+                            "Commands: open [app], back, home, recents, stop. Screen labels and controls are read after enabling Accessibility. Passwords and editable field contents are excluded. Screen context may be sent to your selected AI provider when planning tasks.",
                             color = Color.LightGray,
                             style = MaterialTheme.typography.bodySmall
                         )
