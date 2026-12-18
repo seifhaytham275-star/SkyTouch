@@ -53,7 +53,8 @@ class FloatingOverlayService : Service() {
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "SkyTouch controls", NotificationManager.IMPORTANCE_LOW))
         }
-        return if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
+        return builder
             .setContentTitle("SkyTouch is active")
             .setContentText("Floating navigation controls are available")
             .setSmallIcon(R.drawable.ic_drag)
@@ -83,7 +84,7 @@ class FloatingOverlayService : Service() {
         val commandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val commandInput = EditText(this).apply {
             hint = "Command / أمر"
-            singleLine = true
+            setSingleLine(true)
             setTextColor(-1)
             setHintTextColor(0xFFB0BEC5.toInt())
         }
