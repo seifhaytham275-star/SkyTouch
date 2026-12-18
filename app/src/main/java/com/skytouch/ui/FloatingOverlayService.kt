@@ -153,7 +153,7 @@ class FloatingOverlayService : Service() {
             LocalCommand.Home -> runNavigation("home")
             LocalCommand.Recents -> runNavigation("recents")
             LocalCommand.Stop -> { showStatus("Stopped"); stopSelf() }
-            is LocalCommand.Scroll -> showStatus("Scrolling is not enabled in this release")
+            is LocalCommand.Scroll -> {\n                val ok = SkyAccessibilityService.instance?.scrollScreen(command.direction) == true\n                showStatus(if (ok) "Scrolled" else "Enable Accessibility and open a scrollable screen")\n            }
             null -> {
                 showStatus("Planning safe navigation…")
                 serviceScope.launch {
