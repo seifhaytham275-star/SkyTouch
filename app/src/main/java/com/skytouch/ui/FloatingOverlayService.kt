@@ -20,19 +20,18 @@ import com.skytouch.R
 import com.skytouch.core.AgentLoop
 import com.skytouch.core.CommandRouter
 import com.skytouch.core.LocalCommand
-import com.skytouch.execution.GestureExecutor
-import com.skytouch.files.PdfCreator
-import com.skytouch.files.SafeDownloader
-import com.skytouch.voice.ElevenLabsVoice
-import kotlinx.coroutines.delay
 import com.skytouch.data.SettingsStore
 import com.skytouch.execution.AppLauncher
 import com.skytouch.execution.SkyAccessibilityService
+import com.skytouch.files.PdfCreator
+import com.skytouch.files.SafeDownloader
+import com.skytouch.voice.ElevenLabsVoice
 import com.skytouch.voice.VoiceController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class FloatingOverlayService : Service() {
@@ -45,11 +44,9 @@ class FloatingOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        speech = ElevenLabsVoice(this)
         startForeground(NOTIFICATION_ID, buildNotification())
-        if (!Settings.canDrawOverlays(this)) {
-            stopSelf()
-            return
-        }
+        if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createOverlay()
     }
@@ -60,9 +57,8 @@ class FloatingOverlayService : Service() {
             manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "SkyTouch controls", NotificationManager.IMPORTANCE_LOW))
         }
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
-        return builder
-            .setContentTitle("SkyTouch is active")
-            .setContentText("Floating navigation controls are available")
+        return builder.setContentTitle("SkyTouch is active")
+            .setContentText("Floating task agent is ready")
             .setSmallIcon(R.drawable.ic_drag)
             .setOngoing(true)
             .build()
@@ -76,11 +72,11 @@ class FloatingOverlayService : Service() {
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         header.addView(TextView(this).apply {
-            text = "SkyTouch"
+            text = "SkyTouch Agent"
             textSize = 16f
             setTextColor(0xFF55D6BE.toInt())
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(4, 0, 16, 0)
+            setPadding(4, 0, 12, 0)
         }, LinearLayout.LayoutParams(0, 48, 1f))
         header.addView(Button(this).apply { text = "Back"; setOnClickListener { runNavigation("back") } })
         header.addView(Button(this).apply { text = "Home"; setOnClickListener { runNavigation("home") } })
@@ -89,7 +85,7 @@ class FloatingOverlayService : Service() {
 
         val commandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val commandInput = EditText(this).apply {
-            hint = "Command / أمر"
+            hint = "Tell SkyTouch what to do…"
             setSingleLine(true)
             setTextColor(-1)
             setHintTextColor(0xFFB0BEC5.toInt())
@@ -98,23 +94,24 @@ class FloatingOverlayService : Service() {
         commandRow.addView(Button(this).apply {
             text = "Go"
             setOnClickListener {
-                handleCommand(commandInput.text?.toString().orEmpty())
+                val command = commandInput.text?.toString().orEmpty()
                 commandInput.text?.clear()
+                handleCommand(command)
             }
         })
         commandRow.addView(Button(this).apply {
             text = "Mic"
             setOnClickListener {
                 if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    showStatus("Grant microphone permission in SkyTouch settings")
+                    showStatus("Grant microphone permission in Android settings")
                 } else {
                     voice?.stop()
                     voice = VoiceController(this@FloatingOverlayService, { partial ->
-                        showStatus(partial)
+                        statusView?.text = partial
                     }, { finalText ->
                         commandInput.setText(finalText)
                         handleCommand(finalText)
-                    }, { error -> showStatus(error) }).also { it.start() }
+                    }, { error -> showStatus(error) }).also { it.start(SettingsStore(this@FloatingOverlayService).load().language) }
                 }
             }
         })
@@ -153,27 +150,75 @@ class FloatingOverlayService : Service() {
             LocalCommand.Home -> runNavigation("home")
             LocalCommand.Recents -> runNavigation("recents")
             LocalCommand.Stop -> { showStatus("Stopped"); stopSelf() }
-            is LocalCommand.Scroll -> {\n                val ok = SkyAccessibilityService.instance?.scrollScreen(command.direction) == true\n                showStatus(if (ok) "Scrolled" else "Enable Accessibility and open a scrollable screen")\n            }
-            null -> {
-                showStatus("Planning safe navigation…")
-                serviceScope.launch {
-                    runCatching {
-                        AgentLoop(SettingsStore(this@FloatingOverlayService)) { status -> showStatus(status) }.plan(raw)
-                    }.onSuccess { action ->
-                        when (action.action) {
-                            "open_app" -> {
-                                val name = action.appName.orEmpty()
-                                val opened = name.isNotBlank() && AppLauncher(this@FloatingOverlayService).launch(name)
-                                showStatus(if (opened) "Opened $name" else action.message.ifBlank { "App not found" })
-                            }
-                            "back", "home", "recents" -> runNavigation(action.action)
-                            "done" -> showStatus(action.message.ifBlank { "Done" })
-                            else -> showStatus(action.message.ifBlank { "I can only help with safe navigation commands." })
+            is LocalCommand.Scroll -> {
+                val ok = SkyAccessibilityService.instance?.scrollScreen(command.direction) == true
+                showStatus(if (ok) "Scrolled" else "Enable Accessibility and open a scrollable screen")
+            }
+            null -> runAgentTask(raw)
+        }
+    }
+
+    private fun runAgentTask(goal: String) {
+        showStatus("Agent is planning…")
+        serviceScope.launch {
+            runCatching {
+                val agent = AgentLoop(SettingsStore(this@FloatingOverlayService)) { status -> statusView?.text = status }
+                var finished = false
+                var step = 0
+                while (!finished && step < 8) {
+                    step++
+                    val access = SkyAccessibilityService.instance
+                    val screen = access?.refreshScreen()?.toAgentContext().orEmpty()
+                    val action = agent.plan(goal, screen)
+                    statusView?.text = "Step $step: ${action.message.ifBlank { action.action }}"
+                    when (action.action) {
+                        "open_app" -> {
+                            val app = action.appName.orEmpty()
+                            if (app.isBlank() || !AppLauncher(this@FloatingOverlayService).launch(app)) {
+                                showStatus("App not found: $app")
+                                finished = true
+                            } else delay(700)
                         }
-                    }.onFailure { error ->
-                        showStatus(error.message ?: "Could not plan this command")
+                        "back", "home", "recents" -> { runNavigation(action.action); delay(350) }
+                        "click" -> {
+                            if (access?.clickElement(action.nodeId ?: -1) != true) {
+                                showStatus("Could not click that screen control")
+                                finished = true
+                            } else delay(450)
+                        }
+                        "type" -> {
+                            val text = action.text.orEmpty()
+                            if (access?.typeIntoFocusedField(text) != true) {
+                                showStatus("No safe non-password text field is focused")
+                            } else showStatus("Text entered. Review it before submitting.")
+                            finished = true
+                        }
+                        "scroll" -> {
+                            if (access?.scrollScreen(action.direction ?: "down") != true) {
+                                showStatus("No scrollable area found")
+                                finished = true
+                            } else delay(450)
+                        }
+                        "download" -> {
+                            val downloadId = SafeDownloader(this@FloatingOverlayService).enqueue(action.text.orEmpty())
+                            showStatus("Download started • ID $downloadId")
+                            finished = true
+                        }
+                        "create_pdf" -> {
+                            val name = PdfCreator(this@FloatingOverlayService).create(action.message.ifBlank { "SkyTouch Report" }, action.text.orEmpty())
+                            showStatus("PDF saved to Downloads: $name")
+                            finished = true
+                        }
+                        "done", "ask_user" -> {
+                            showStatus(action.message.ifBlank { "Task paused for your input." })
+                            finished = true
+                        }
+                        else -> finished = true
                     }
                 }
+                if (step >= 8 && !finished) showStatus("Paused at the 8-step safety limit.")
+            }.onFailure { error ->
+                showStatus(error.message ?: "Could not complete this task")
             }
         }
     }
@@ -191,13 +236,20 @@ class FloatingOverlayService : Service() {
 
     private fun showStatus(message: String) {
         statusView?.text = message
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()\n        if (message.startsWith("PDF saved") || message.startsWith("Text entered") || message.startsWith("Download started") || message.startsWith("Task paused")) {\n            serviceScope.launch { runCatching { speech?.speak(message) } }\n        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        if (message.startsWith("PDF saved") || message.startsWith("Text entered") ||
+            message.startsWith("Download started") || message.startsWith("Task paused") ||
+            message.startsWith("App not found") || message.startsWith("Could not complete")) {
+            serviceScope.launch { runCatching { speech?.speak(message) } }
+        }
     }
 
     override fun onDestroy() {
         serviceScope.cancel()
         voice?.stop()
         voice = null
+        speech?.stop()
+        speech = null
         root?.let { runCatching { windowManager.removeView(it) } }
         root = null
         super.onDestroy()
@@ -208,7 +260,6 @@ class FloatingOverlayService : Service() {
     companion object {
         private const val CHANNEL_ID = "skytouch_controls"
         private const val NOTIFICATION_ID = 7
-
         fun start(context: android.content.Context) {
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(Intent(context, FloatingOverlayService::class.java))
             else context.startService(Intent(context, FloatingOverlayService::class.java))
