@@ -20,6 +20,10 @@ import com.skytouch.R
 import com.skytouch.core.AgentLoop
 import com.skytouch.core.CommandRouter
 import com.skytouch.core.LocalCommand
+import com.skytouch.execution.GestureExecutor
+import com.skytouch.files.PdfCreator
+import com.skytouch.voice.ElevenLabsVoice
+import kotlinx.coroutines.delay
 import com.skytouch.data.SettingsStore
 import com.skytouch.execution.AppLauncher
 import com.skytouch.execution.SkyAccessibilityService
@@ -33,6 +37,7 @@ import kotlinx.coroutines.launch
 class FloatingOverlayService : Service() {
     private var root: LinearLayout? = null
     private var voice: VoiceController? = null
+    private var speech: ElevenLabsVoice? = null
     private lateinit var windowManager: WindowManager
     private var statusView: TextView? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
