@@ -17,17 +17,25 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.skytouch.R
+import com.skytouch.core.AgentLoop
 import com.skytouch.core.CommandRouter
 import com.skytouch.core.LocalCommand
+import com.skytouch.data.SettingsStore
 import com.skytouch.execution.AppLauncher
 import com.skytouch.execution.SkyAccessibilityService
 import com.skytouch.voice.VoiceController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 class FloatingOverlayService : Service() {
     private var root: LinearLayout? = null
     private var voice: VoiceController? = null
     private lateinit var windowManager: WindowManager
     private var statusView: TextView? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
         super.onCreate()
@@ -43,15 +51,10 @@ class FloatingOverlayService : Service() {
     private fun buildNotification(): Notification {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "SkyTouch controls", NotificationManager.IMPORTANCE_LOW)
-            )
+            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "SkyTouch controls", NotificationManager.IMPORTANCE_LOW))
         }
-        return if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            Notification.Builder(this)
-        }.setContentTitle("SkyTouch is active")
+        return if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
+            .setContentTitle("SkyTouch is active")
             .setContentText("Floating navigation controls are available")
             .setSmallIcon(R.drawable.ic_drag)
             .setOngoing(true)
@@ -72,18 +75,9 @@ class FloatingOverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(4, 0, 16, 0)
         }, LinearLayout.LayoutParams(0, 48, 1f))
-        header.addView(Button(this).apply {
-            text = "Back"
-            setOnClickListener { SkyAccessibilityService.instance?.back() ?: showStatus("Enable Accessibility first") }
-        })
-        header.addView(Button(this).apply {
-            text = "Home"
-            setOnClickListener { SkyAccessibilityService.instance?.home() ?: showStatus("Enable Accessibility first") }
-        })
-        header.addView(Button(this).apply {
-            text = "Stop"
-            setOnClickListener { stopSelf() }
-        })
+        header.addView(Button(this).apply { text = "Back"; setOnClickListener { runNavigation("back") } })
+        header.addView(Button(this).apply { text = "Home"; setOnClickListener { runNavigation("home") } })
+        header.addView(Button(this).apply { text = "Stop"; setOnClickListener { stopSelf() } })
         panel.addView(header)
 
         val commandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -126,11 +120,10 @@ class FloatingOverlayService : Service() {
         }
         panel.addView(statusView)
 
-        val type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            type,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -143,18 +136,50 @@ class FloatingOverlayService : Service() {
     }
 
     private fun handleCommand(raw: String) {
+        if (raw.isBlank()) return
         when (val command = CommandRouter.route(raw)) {
             is LocalCommand.OpenApp -> {
                 val opened = AppLauncher(this).launch(command.name)
                 showStatus(if (opened) "Opened ${command.name}" else "App not found: ${command.name}")
             }
-            LocalCommand.Back -> showStatus(if (SkyAccessibilityService.instance?.back() == true) "Back" else "Enable Accessibility first")
-            LocalCommand.Home -> showStatus(if (SkyAccessibilityService.instance?.home() == true) "Home" else "Enable Accessibility first")
-            LocalCommand.Recents -> showStatus(if (SkyAccessibilityService.instance?.recents() == true) "Recent apps" else "Enable Accessibility first")
+            LocalCommand.Back -> runNavigation("back")
+            LocalCommand.Home -> runNavigation("home")
+            LocalCommand.Recents -> runNavigation("recents")
             LocalCommand.Stop -> { showStatus("Stopped"); stopSelf() }
-            is LocalCommand.Scroll -> showStatus("Use manual scrolling in this release")
-            null -> showStatus("Unsupported command • أمر غير مدعوم")
+            is LocalCommand.Scroll -> showStatus("Scrolling is not enabled in this release")
+            null -> {
+                showStatus("Planning safe navigation…")
+                serviceScope.launch {
+                    runCatching {
+                        AgentLoop(SettingsStore(this@FloatingOverlayService)) { status -> showStatus(status) }.plan(raw)
+                    }.onSuccess { action ->
+                        when (action.action) {
+                            "open_app" -> {
+                                val name = action.appName.orEmpty()
+                                val opened = name.isNotBlank() && AppLauncher(this@FloatingOverlayService).launch(name)
+                                showStatus(if (opened) "Opened $name" else action.message.ifBlank { "App not found" })
+                            }
+                            "back", "home", "recents" -> runNavigation(action.action)
+                            "done" -> showStatus(action.message.ifBlank { "Done" })
+                            else -> showStatus(action.message.ifBlank { "I can only help with safe navigation commands." })
+                        }
+                    }.onFailure { error ->
+                        showStatus(error.message ?: "Could not plan this command")
+                    }
+                }
+            }
         }
+    }
+
+    private fun runNavigation(action: String) {
+        val service = SkyAccessibilityService.instance
+        val success = when (action) {
+            "back" -> service?.back() == true
+            "home" -> service?.home() == true
+            "recents" -> service?.recents() == true
+            else -> false
+        }
+        showStatus(if (success) action.replaceFirstChar { it.uppercase() } else "Enable Accessibility first")
     }
 
     private fun showStatus(message: String) {
@@ -163,6 +188,7 @@ class FloatingOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        serviceScope.cancel()
         voice?.stop()
         voice = null
         root?.let { runCatching { windowManager.removeView(it) } }
@@ -177,11 +203,8 @@ class FloatingOverlayService : Service() {
         private const val NOTIFICATION_ID = 7
 
         fun start(context: android.content.Context) {
-            if (Build.VERSION.SDK_INT >= 26) {
-                context.startForegroundService(Intent(context, FloatingOverlayService::class.java))
-            } else {
-                context.startService(Intent(context, FloatingOverlayService::class.java))
-            }
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(Intent(context, FloatingOverlayService::class.java))
+            else context.startService(Intent(context, FloatingOverlayService::class.java))
         }
     }
 }
