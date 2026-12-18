@@ -53,5 +53,5 @@ class ElevenLabsVoice(context: Context) {
         }
     }
 
-    fun stop() { player?.runCatching { stop(); release() }; player = null }
+    fun stop() { player?.let { current -> runCatching { current.stop(); current.release() } }; player = null }
 }
