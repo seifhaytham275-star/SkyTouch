@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Save settings") }
                 OutlinedButton(
-                    onClick = { status = if (apiKey.isBlank()) "Enter an API key first" else "Settings saved; AI planning is limited to navigation." },
+                    onClick = { status = if (apiKey.isBlank()) "Enter an API key first" else "AI settings are present. Save to apply them." },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Check configuration") }
 
