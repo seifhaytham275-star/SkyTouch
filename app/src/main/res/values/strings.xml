@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">SkyTouch</string>
+    <string name="accessibility_description">SkyTouch user-enabled navigation controls</string>
+</resources>
