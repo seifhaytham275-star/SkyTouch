@@ -34,7 +34,7 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
         if (SafetyGuard().requiresUserControl(goal, action.needsConfirmation)) {
             return AgentAction("ask_user", message = "This action needs your direct confirmation. I will not submit or change anything.")
         }
-        if (action.action !in setOf("back", "home", "recents", "open_app", "click", "type", "scroll", "create_pdf", "ask_user", "done")) {
+        if (action.action !in setOf("back", "home", "recents", "open_app", "click", "type", "scroll", "download", "create_pdf", "ask_user", "done")) {
             return AgentAction("ask_user", message = "Unsupported action.")
         }
         if (action.action == "type" && action.text.orEmpty().length > 2000) return AgentAction("ask_user", message = "Text is too long.")
