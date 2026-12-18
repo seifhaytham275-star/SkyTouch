@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
@@ -44,6 +45,9 @@ class FloatingOverlayService : Service() {
     private var pendingInstallName: String? = null
     private var pendingInstallPackage: String? = null
     private var pendingInstallGoal: String? = null
+    private var overlayParams: WindowManager.LayoutParams? = null
+    private var activeAgent: AgentLoop? = null
+    private var compactMode = false
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
@@ -82,6 +86,8 @@ class FloatingOverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(4, 0, 12, 0)
         }, LinearLayout.LayoutParams(0, 48, 1f))
+        header.addView(Button(this).apply { text = "Move"; contentDescription = "Drag to move SkyTouch"; setOnTouchListener { _, event -> handlePanelDrag(event); true } })
+        header.addView(Button(this).apply { text = "Size"; setOnClickListener { togglePanelSize() } })
         header.addView(Button(this).apply { text = "Back"; setOnClickListener { runNavigation("back") } })
         header.addView(Button(this).apply { text = "Home"; setOnClickListener { runNavigation("home") } })
         header.addView(Button(this).apply { text = "Stop"; setOnClickListener { stopSelf() } })
@@ -142,17 +148,20 @@ class FloatingOverlayService : Service() {
         }
         panel.addView(installRow)
 
+        val prefs = getSharedPreferences("overlay_layout", MODE_PRIVATE)
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            dp(340),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = 120
+            gravity = Gravity.TOP or Gravity.START
+            x = prefs.getInt("x", 24).coerceAtLeast(0)
+            y = prefs.getInt("y", 120).coerceAtLeast(0)
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
+        overlayParams = params
         windowManager.addView(panel, params)
         root = panel
     }
@@ -188,9 +197,12 @@ class FloatingOverlayService : Service() {
         serviceScope.launch {
             runCatching {
                 val agent = AgentLoop(SettingsStore(this@FloatingOverlayService)) { status -> statusView?.text = status }
+                activeAgent = agent
+                agent.attach(kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]!!)
                 var finished = false
                 var step = 0
-                while (!finished && step < 8) {
+                val maxSteps = SettingsStore(this@FloatingOverlayService).load().maxSteps.coerceIn(1, 12)
+                while (!finished && step < maxSteps) {
                     step++
                     val access = SkyAccessibilityService.instance
                     val screen = access?.refreshScreen()?.toAgentContext().orEmpty()
@@ -231,8 +243,10 @@ class FloatingOverlayService : Service() {
                             val text = action.text.orEmpty()
                             if (access?.typeIntoFocusedField(text) != true) {
                                 showStatus("No safe non-password text field is focused")
-                            } else showStatus("Text entered. Review it before submitting.")
-                            finished = true
+                            } else {
+                                showStatus("Text entered. Checking the next step…")
+                                delay(500)
+                            }
                         }
                         "scroll" -> {
                             if (access?.scrollScreen(action.direction ?: "down") != true) {
@@ -257,8 +271,10 @@ class FloatingOverlayService : Service() {
                         else -> finished = true
                     }
                 }
-                if (step >= 8 && !finished) showStatus("Paused at the 8-step safety limit.")
+                if (step >= maxSteps && !finished) showStatus("Paused at the $maxSteps-step task limit. You can continue with a new instruction.")
+                activeAgent = null
             }.onFailure { error ->
+                activeAgent = null
                 showStatus(error.message ?: "Could not complete this task")
             }
         }
@@ -317,6 +333,46 @@ class FloatingOverlayService : Service() {
         }
     }
 
+    private var dragStartX = 0
+    private var dragStartY = 0
+    private var dragOriginX = 0
+    private var dragOriginY = 0
+
+    private fun handlePanelDrag(event: MotionEvent): Boolean {
+        val params = overlayParams ?: return false
+        when (event.action) {
+            MotionEvent.ACTION_DOWN -> {
+                dragStartX = event.rawX.toInt()
+                dragStartY = event.rawY.toInt()
+                dragOriginX = params.x
+                dragOriginY = params.y
+            }
+            MotionEvent.ACTION_MOVE -> {
+                params.x = (dragOriginX + event.rawX.toInt() - dragStartX).coerceAtLeast(0)
+                params.y = (dragOriginY + event.rawY.toInt() - dragStartY).coerceAtLeast(0)
+                runCatching { root?.let { windowManager.updateViewLayout(it, params) } }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val screenWidth = resources.displayMetrics.widthPixels
+                val panelWidth = root?.width ?: params.width
+                params.x = if (params.x + panelWidth / 2 < screenWidth / 2) 0 else (screenWidth - panelWidth).coerceAtLeast(0)
+                getSharedPreferences("overlay_layout", MODE_PRIVATE).edit().putInt("x", params.x).putInt("y", params.y).apply()
+                runCatching { root?.let { windowManager.updateViewLayout(it, params) } }
+            }
+        }
+        return true
+    }
+
+    private fun togglePanelSize() {
+        val params = overlayParams ?: return
+        compactMode = !compactMode
+        params.width = dp(if (compactMode) 250 else 340)
+        runCatching { root?.let { windowManager.updateViewLayout(it, params) } }
+        showStatus(if (compactMode) "Compact panel" else "Expanded panel")
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun runNavigation(action: String) {
         val service = SkyAccessibilityService.instance
         val success = when (action) {
@@ -339,6 +395,8 @@ class FloatingOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        activeAgent?.stop()
+        activeAgent = null
         serviceScope.cancel()
         voice?.stop()
         voice = null
