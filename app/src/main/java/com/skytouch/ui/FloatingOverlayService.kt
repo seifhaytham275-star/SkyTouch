@@ -40,6 +40,10 @@ class FloatingOverlayService : Service() {
     private var speech: ElevenLabsVoice? = null
     private lateinit var windowManager: WindowManager
     private var statusView: TextView? = null
+    private var installRow: LinearLayout? = null
+    private var pendingInstallName: String? = null
+    private var pendingInstallPackage: String? = null
+    private var pendingInstallGoal: String? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
@@ -124,6 +128,20 @@ class FloatingOverlayService : Service() {
         }
         panel.addView(statusView)
 
+        installRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = android.view.View.GONE
+            addView(Button(this@FloatingOverlayService).apply {
+                text = "Install"
+                setOnClickListener { approveInstall() }
+            }, LinearLayout.LayoutParams(0, 48, 1f))
+            addView(Button(this@FloatingOverlayService).apply {
+                text = "Not now"
+                setOnClickListener { clearInstallSuggestion(); showStatus("Installation cancelled") }
+            }, LinearLayout.LayoutParams(0, 48, 1f))
+        }
+        panel.addView(installRow)
+
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -175,9 +193,25 @@ class FloatingOverlayService : Service() {
                         "open_app" -> {
                             val app = action.appName.orEmpty()
                             if (app.isBlank() || !AppLauncher(this@FloatingOverlayService).launch(app)) {
-                                showStatus("App not found: $app")
+                                pendingInstallName = app
+                                pendingInstallPackage = null
+                                pendingInstallGoal = goal
+                                showInstallSuggestion(app, "This app is not installed. Open its Google Play listing?")
                                 finished = true
                             } else delay(700)
+                        }
+                        "suggest_install" -> {
+                            val app = action.appName.orEmpty()
+                            val packageName = action.text.orEmpty().takeIf { it.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) }
+                            if (app.isBlank()) {
+                                showStatus("The required app could not be identified.")
+                            } else {
+                                pendingInstallName = app
+                                pendingInstallPackage = packageName
+                                pendingInstallGoal = goal
+                                showInstallSuggestion(app, action.message.ifBlank { "This app is needed for your task. Install it from Google Play?" })
+                            }
+                            finished = true
                         }
                         "back", "home", "recents" -> { runNavigation(action.action); delay(350) }
                         "click" -> {
@@ -219,6 +253,56 @@ class FloatingOverlayService : Service() {
                 if (step >= 8 && !finished) showStatus("Paused at the 8-step safety limit.")
             }.onFailure { error ->
                 showStatus(error.message ?: "Could not complete this task")
+            }
+        }
+    }
+
+    private fun showInstallSuggestion(appName: String, message: String) {
+        statusView?.text = message + "\n" + appName
+        installRow?.visibility = android.view.View.VISIBLE
+        serviceScope.launch { runCatching { speech?.speak("The app " + appName + " is not installed. Would you like to install it?") } }
+    }
+
+    private fun clearInstallSuggestion() {
+        installRow?.visibility = android.view.View.GONE
+        pendingInstallName = null
+        pendingInstallPackage = null
+        pendingInstallGoal = null
+    }
+
+    private fun approveInstall() {
+        val app = pendingInstallName ?: return
+        val packageName = pendingInstallPackage
+        val goal = pendingInstallGoal
+        clearInstallSuggestion()
+        val launcher = AppLauncher(this)
+        if (packageName != null && launcher.isInstalled(packageName)) {
+            if (launcher.launch(packageName)) {
+                showStatus("App already installed. Resuming task…")
+                goal?.let { runAgentTask(it) }
+            } else showStatus("App is installed, but Android could not open it.")
+            return
+        }
+        if (!launcher.openStoreListing(app, packageName)) {
+            showStatus("Could not open Google Play. Check your internet connection.")
+            return
+        }
+        showStatus("Google Play opened. Install the app there; SkyTouch will check when you return.")
+        serviceScope.launch {
+            var installed = false
+            repeat(120) {
+                delay(1500)
+                val found = if (packageName != null) launcher.isInstalled(packageName) else launcher.isLaunchable(app)
+                if (found && !installed) installed = true
+            }
+            if (installed) {
+                showStatus("App installed. Opening it and resuming your task…")
+                delay(500)
+                val opened = if (packageName != null) launcher.launch(packageName) else launcher.launch(app)
+                if (opened) goal?.let { runAgentTask(it) }
+                else showStatus("Installed, but could not launch " + app + " automatically.")
+            } else {
+                showStatus("Installation was not detected. You can ask SkyTouch to try again.")
             }
         }
     }
