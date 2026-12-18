@@ -6,6 +6,7 @@ Native Android task agent built with Kotlin and Jetpack Compose. SkyTouch accept
 
 - Android API 26+ project, target SDK 35, JDK 17.
 - Local command routing for opening apps, Back, Home, Recents and scrolling.
+- Missing-app workflow: suggests the required app, waits for an explicit Install approval, opens its Google Play listing, checks whether installation completed, then attempts to launch the app and resume the task.
 - User-enabled Android Accessibility Service for visible UI labels and controls.
 - Password values and text currently inside editable fields are excluded from screen context.
 - Screen-aware AI planner with a bounded 8-step execution loop.
@@ -21,7 +22,7 @@ Native Android task agent built with Kotlin and Jetpack Compose. SkyTouch accept
 
 - This is an early Android agent, not a clone of any proprietary product. It does not have unrestricted control of every app or guaranteed sub-500ms response times.
 - Current perception uses Android Accessibility UI structure and visible labels, not continuous screenshot/video capture. Apps that expose little accessibility information may not be understood.
-- Android permission prompts and user interaction are required. SkyTouch cannot silently grant itself Accessibility, overlay, microphone, or screen-capture permissions.
+- Android permission prompts and user interaction are required. SkyTouch cannot silently grant itself Accessibility, overlay, microphone, or screen-capture permissions. App installation is handled by Google Play or Android's system UI: after approving inside SkyTouch, the user must still confirm installation in the store. SkyTouch does not silently sideload APKs.
 - Typing is limited to ordinary text in the currently focused, non-password field. Review text before submitting it.
 - Sending messages, publishing, calling, payments, transfers, deletion, authentication secrets, and account/security changes are not automated.
 - AI screen context can contain visible labels from the current app and is sent to the configured AI provider when cloud planning is used. Do not enable cloud planning on private screens. Passwords and editable field contents are filtered locally.
