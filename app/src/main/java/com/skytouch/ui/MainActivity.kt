@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DarkColorScheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -75,16 +74,11 @@ class MainActivity : ComponentActivity() {
                 Text("SkyTouch", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF55D6BE))
                 Text("Local-first phone navigation • تحكم محلي بالموبايل", color = Color.LightGray)
                 Text("Permissions • الأذونات", style = MaterialTheme.typography.titleLarge)
-                Button(
-                    onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                Button(onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (SkyAccessibilityService.instance != null) "Accessibility connected" else "Enable Accessibility")
                 }
                 Button(
-                    onClick = {
-                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-                    },
+                    onClick = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (Settings.canDrawOverlays(this@MainActivity)) "Overlay permission enabled" else "Allow display over other apps") }
                 Button(
@@ -114,16 +108,15 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Save settings") }
                 OutlinedButton(
-                    onClick = { status = if (apiKey.isBlank()) "Enter an API key first" else "Settings are saved locally; AI planning is limited to navigation." },
+                    onClick = { status = if (apiKey.isBlank()) "Enter an API key first" else "Settings saved; AI planning is limited to navigation." },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Check configuration") }
 
                 Text("Floating controls • أدوات عائمة", style = MaterialTheme.typography.titleLarge)
                 Button(
                     onClick = {
-                        if (!Settings.canDrawOverlays(this@MainActivity)) {
-                            status = "Grant overlay permission first"
-                        } else {
+                        if (!Settings.canDrawOverlays(this@MainActivity)) status = "Grant overlay permission first"
+                        else {
                             FloatingOverlayService.start(this@MainActivity)
                             status = "Floating controls started"
                         }
@@ -143,7 +136,7 @@ class MainActivity : ComponentActivity() {
                         Text("Status: $status", color = Color(0xFF55D6BE))
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Commands: open [app], back, home, recents, stop. Screen reading and arbitrary app actions are disabled in this privacy-preserving release.",
+                            "Commands: open [app], back, home, recents, stop. Reading other apps' screen content and arbitrary app actions are disabled in this privacy-preserving release.",
                             color = Color.LightGray,
                             style = MaterialTheme.typography.bodySmall
                         )
