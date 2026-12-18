@@ -290,10 +290,13 @@ class FloatingOverlayService : Service() {
         showStatus("Google Play opened. Install the app there; SkyTouch will check when you return.")
         serviceScope.launch {
             var installed = false
-            repeat(120) {
+            for (attempt in 0 until 120) {
                 delay(1500)
                 val found = if (packageName != null) launcher.isInstalled(packageName) else launcher.isLaunchable(app)
-                if (found && !installed) installed = true
+                if (found) {
+                    installed = true
+                    break
+                }
             }
             if (installed) {
                 showStatus("App installed. Opening it and resuming your task…")
