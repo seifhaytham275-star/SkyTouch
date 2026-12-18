@@ -4,28 +4,18 @@ import com.skytouch.ai.LlmClient
 import com.skytouch.ai.PromptBuilder
 import com.skytouch.data.SettingsStore
 import com.skytouch.safety.SafetyGuard
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.decodeFromString
 
-class AgentLoop(
-    private val store: SettingsStore,
-    private val onStatus: (String) -> Unit
-) {
+class AgentLoop(private val store: SettingsStore, private val onStatus: (String) -> Unit) {
     private var job: Job? = null
-
     fun attach(job: Job) { this.job = job }
+    fun stop() { job?.cancel(); job = null; onStatus("Stopped") }
 
-    fun stop() {
-        job?.cancel()
-        job = null
-        onStatus("Stopped")
-    }
-
-    suspend fun plan(goal: String): AgentAction {
+    suspend fun plan(goal: String, screen: String = ""): AgentAction {
         currentCoroutineContext().ensureActive()
         val local = CommandRouter.route(goal)
         if (local != null) return when (local) {
@@ -33,25 +23,22 @@ class AgentLoop(
             LocalCommand.Back -> AgentAction("back", message = "Going back")
             LocalCommand.Home -> AgentAction("home", message = "Going home")
             LocalCommand.Recents -> AgentAction("recents", message = "Showing recent apps")
-            is LocalCommand.Scroll -> AgentAction("ask_user", message = "Use the device's own scrolling controls.")
+            is LocalCommand.Scroll -> AgentAction("scroll", direction = local.direction, message = "Scrolling")
             LocalCommand.Stop -> AgentAction("done", message = "Stopped")
         }
-
         val settings = store.load()
-        val response = LlmClient().complete(settings, PromptBuilder().build(goal))
+        val response = LlmClient().complete(settings, PromptBuilder().build(goal, screen))
         currentCoroutineContext().ensureActive()
-        val cleaned = response.trim()
-            .removePrefix("```json")
-            .removePrefix("```")
-            .removeSuffix("```")
-            .trim()
+        val cleaned = response.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val action = Json { ignoreUnknownKeys = true }.decodeFromString<AgentAction>(cleaned)
         if (SafetyGuard().requiresUserControl(goal, action.needsConfirmation)) {
-            return AgentAction("ask_user", message = "Please perform this sensitive action yourself.", needsConfirmation = true)
+            return AgentAction("ask_user", message = "This action needs your direct confirmation. I will not submit or change anything.")
         }
-        if (action.action !in setOf("back", "home", "recents", "open_app", "ask_user", "done")) {
-            return AgentAction("ask_user", message = "This action is not supported. Use the phone controls directly.")
+        if (action.action !in setOf("back", "home", "recents", "open_app", "click", "type", "scroll", "create_pdf", "ask_user", "done")) {
+            return AgentAction("ask_user", message = "Unsupported action.")
         }
+        if (action.action == "type" && action.text.orEmpty().length > 2000) return AgentAction("ask_user", message = "Text is too long.")
+        if (action.action == "click" && (action.nodeId == null || action.nodeId !in 0..89)) return AgentAction("ask_user", message = "Invalid screen target.")
         return action
     }
 }
