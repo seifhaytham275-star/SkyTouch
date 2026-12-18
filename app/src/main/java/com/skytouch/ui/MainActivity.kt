@@ -1,0 +1,155 @@
+package com.skytouch.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DarkColorScheme
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.skytouch.data.AgentSettings
+import com.skytouch.data.Provider
+import com.skytouch.data.SettingsStore
+import com.skytouch.execution.SkyAccessibilityService
+
+class MainActivity : ComponentActivity() {
+    private lateinit var store: SettingsStore
+    private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = SettingsStore(this)
+        setContent { SkyTouchScreen() }
+    }
+
+    @Composable
+    private fun SkyTouchScreen() {
+        val initial = remember { store.load() }
+        var provider by remember { mutableStateOf(initial.provider) }
+        var baseUrl by remember { mutableStateOf(initial.baseUrl) }
+        var apiKey by remember { mutableStateOf(initial.apiKey) }
+        var model by remember { mutableStateOf(initial.model) }
+        var language by remember { mutableStateOf(initial.language) }
+        var status by remember { mutableStateOf("Ready • جاهز") }
+
+        MaterialTheme(colorScheme = darkColorScheme(
+            primary = Color(0xFF55D6BE),
+            background = Color(0xFF10151D),
+            surface = Color(0xFF1B2633)
+        )) {
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("SkyTouch", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF55D6BE))
+                Text("Local-first phone navigation • تحكم محلي بالموبايل", color = Color.LightGray)
+                Text("Permissions • الأذونات", style = MaterialTheme.typography.titleLarge)
+                Button(
+                    onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (SkyAccessibilityService.instance != null) "Accessibility connected" else "Enable Accessibility")
+                }
+                Button(
+                    onClick = {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (Settings.canDrawOverlays(this@MainActivity)) "Overlay permission enabled" else "Allow display over other apps") }
+                Button(
+                    onClick = {
+                        if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            status = "Microphone permission enabled"
+                        } else microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Microphone permission") }
+
+                Spacer(Modifier.height(4.dp))
+                Text("AI configuration • إعداد الذكاء الاصطناعي", style = MaterialTheme.typography.titleLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = provider == Provider.GEMINI, onClick = { provider = Provider.GEMINI }, label = { Text("Gemini") })
+                    FilterChip(selected = provider == Provider.OPENAI_COMPAT, onClick = { provider = Provider.OPENAI_COMPAT }, label = { Text("OpenAI compatible") })
+                }
+                OutlinedTextField(value = baseUrl, onValueChange = { baseUrl = it }, label = { Text("Base URL") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("API key") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = language, onValueChange = { language = it }, label = { Text("Language: auto / ar-EG / en-US") }, modifier = Modifier.fillMaxWidth())
+                Button(
+                    onClick = {
+                        store.save(AgentSettings(provider, baseUrl, apiKey, model, language, 12))
+                        status = "Settings encrypted and saved"
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Save settings") }
+                OutlinedButton(
+                    onClick = { status = if (apiKey.isBlank()) "Enter an API key first" else "Settings are saved locally; AI planning is limited to navigation." },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Check configuration") }
+
+                Text("Floating controls • أدوات عائمة", style = MaterialTheme.typography.titleLarge)
+                Button(
+                    onClick = {
+                        if (!Settings.canDrawOverlays(this@MainActivity)) {
+                            status = "Grant overlay permission first"
+                        } else {
+                            FloatingOverlayService.start(this@MainActivity)
+                            status = "Floating controls started"
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Start overlay") }
+                OutlinedButton(
+                    onClick = {
+                        stopService(Intent(this@MainActivity, FloatingOverlayService::class.java))
+                        status = "Overlay stopped"
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Stop overlay") }
+
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2633))) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("Status: $status", color = Color(0xFF55D6BE))
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Commands: open [app], back, home, recents, stop. Screen reading and arbitrary app actions are disabled in this privacy-preserving release.",
+                            color = Color.LightGray,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
