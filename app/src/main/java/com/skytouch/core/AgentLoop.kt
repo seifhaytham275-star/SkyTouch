@@ -51,7 +51,7 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
             appendLine("ORIGINAL GOAL: $goal")
             appendLine("STEP: $actionCount")
             appendLine("COMPLETED ACTION HISTORY:")
-            history.forEach(::appendLine)
+            history.forEach { appendLine(it) }
             appendLine("Return exactly one next action. Do not repeat completed steps.")
         }
         val response = LlmClient().complete(
@@ -84,7 +84,7 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
         }
 
         if (action.action == "done") {
-            val compound = Regex("\\b(and|then|search|find|send|type|write|select)\\b|و|وبعدين|ثم|ابحث|ابعت|اكتب", RegexOption.IGNORE_CASE)
+            val compound = Regex("\\b(and|then|search|find|send|type|write|select)\\b|(?:^|\\s)(و|وبعدين|ثم|ابحث|ابعت|اكتب)(?:\\s|$)", RegexOption.IGNORE_CASE)
                 .containsMatchIn(goal)
             val onlyOpen = Regex("^\\s*(open|افتح)\\s+[^,;،]+\\s*$", RegexOption.IGNORE_CASE).matches(goal)
             if (compound || (history.any { it.contains("action=open_app") } && !onlyOpen)) {
