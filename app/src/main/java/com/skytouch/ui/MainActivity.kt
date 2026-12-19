@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
         var availableModels by remember { mutableStateOf(emptyList<String>()) }
         var modelMenuExpanded by remember { mutableStateOf(false) }
         var freeTierOnly by remember { mutableStateOf(true) }
-        val freeTierModels = setOf("gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+        val freeTierModels = setOf("gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite")
         val selectableModels = if (freeTierOnly) availableModels.filter { it in freeTierModels } else availableModels
         val scope = rememberCoroutineScope()
         fun currentSettings() = AgentSettings(provider, baseUrl, apiKey, model, language, 20, voiceName)
@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         selectableModels.forEach { candidate ->
                             DropdownMenuItem(
-                                text = { Text(candidate + if (candidate in setOf("gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")) " • Free tier listed" else "") },
+                                text = { Text(candidate + if (candidate in setOf("gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite")) " • Free tier listed" else "") },
                                 onClick = { model = candidate; modelMenuExpanded = false }
                             )
                         }
