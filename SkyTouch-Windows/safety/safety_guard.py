@@ -10,14 +10,14 @@ class SafetyGuard:
         "تحويل", "انشر", "نشر", "تأكيد",
     )
 
-    def confirm(self, goal: str, action: str, text: str = "") -> bool:
+    def confirm(self, goal: str, action: str, text: str = "", needs_confirmation: bool = False) -> bool:
         normalized_action = action.casefold().strip()
         target = (text or "").casefold()
         irreversible_action = normalized_action in {
             "send", "submit", "delete", "pay", "purchase", "call", "transfer", "publish"
         }
         target_is_irreversible = any(term in target for term in self.RISK)
-        if not irreversible_action and not target_is_irreversible:
+        if not needs_confirmation and not irreversible_action and not target_is_irreversible:
             return True
         root = tk.Tk()
         root.withdraw()
