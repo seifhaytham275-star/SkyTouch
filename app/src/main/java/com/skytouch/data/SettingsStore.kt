@@ -10,7 +10,7 @@ data class AgentSettings(
     val provider: Provider = Provider.GEMINI,
     val baseUrl: String = "https://generativelanguage.googleapis.com",
     val apiKey: String = "",
-    val model: String = "gemini-2.0-flash",
+    val model: String = "gemini-4-hydrogen",
     val language: String = "auto",
     val maxSteps: Int = 20
 )
@@ -28,9 +28,9 @@ class SettingsStore(context: Context) {
         provider = runCatching { Provider.valueOf(prefs.getString("provider", "GEMINI")!!) }.getOrDefault(Provider.GEMINI),
         baseUrl = prefs.getString("baseUrl", "https://generativelanguage.googleapis.com") ?: "https://generativelanguage.googleapis.com",
         apiKey = prefs.getString("apiKey", "") ?: "",
-        model = prefs.getString("model", "gemini-2.0-flash") ?: "gemini-2.0-flash",
+        model = prefs.getString("model", "gemini-4-hydrogen") ?: "gemini-4-hydrogen",
         language = prefs.getString("language", "auto") ?: "auto",
-        maxSteps = prefs.getInt("maxSteps", 12).coerceIn(1, 20)
+        maxSteps = prefs.getInt("maxSteps", 20).coerceIn(1, 20)
     )
     fun save(settings: AgentSettings) {
         prefs.edit()
