@@ -123,7 +123,7 @@ class MainActivity : ComponentActivity() {
                 OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("Gemini API key") }, modifier = Modifier.fillMaxWidth())
                 if (provider == Provider.GEMINI) {
                     TextButton(onClick = {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey")))
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/api-keys")))
                     }) { Text("Get a Gemini API key • Create key") }
                 }
                 Box(modifier = Modifier.fillMaxWidth()) {
