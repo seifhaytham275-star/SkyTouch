@@ -56,7 +56,7 @@ class FloatingOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        speech = AndroidVoice(this, SettingsStore(this).load().language)
+        speech = AndroidVoice(this, SettingsStore(this).load().language, SettingsStore(this).load().voiceName)
         startForeground(NOTIFICATION_ID, buildNotification())
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
