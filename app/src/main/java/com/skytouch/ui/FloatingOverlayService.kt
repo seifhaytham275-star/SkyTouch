@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.net.Uri
 import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
@@ -314,6 +315,25 @@ class FloatingOverlayService : Service() {
                             }
                             actionSucceeded = false
                             finished = true
+                        }
+                        "web_search" -> {
+                            val query = action.text.orEmpty().trim()
+                            if (query.isBlank()) {
+                                showStatus("Search query is empty")
+                                actionSucceeded = false
+                                finished = true
+                            } else {
+                                val searchIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(query))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                val opened = runCatching { startActivity(searchIntent); true }.getOrDefault(false)
+                                if (opened) {
+                                    showStatus("Searching the web: $query")
+                                    waitForScreenReady()
+                                } else {
+                                    showStatus("No browser is available to open web search")
+                                    actionSucceeded = false
+                                    finished = true
+                                }
+                            }
                         }
                         "back", "home", "recents" -> { runNavigation(action.action); delay(350) }
                         "click" -> {
