@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -74,7 +77,7 @@ class MainActivity : ComponentActivity() {
         DisposableEffect(previewVoice) { onDispose { previewVoice.shutdown() } }
         var status by remember { mutableStateOf("Ready • جاهز") }
         var availableModels by remember { mutableStateOf(emptyList<String>()) }
-        var showModelPicker by remember { mutableStateOf(false) }
+        var modelMenuExpanded by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
         fun currentSettings() = AgentSettings(provider, baseUrl, apiKey, model, language, 20, voiceName)
 
@@ -113,18 +116,50 @@ class MainActivity : ComponentActivity() {
                     FilterChip(selected = provider == Provider.OPENAI_COMPAT, onClick = { provider = Provider.OPENAI_COMPAT }, label = { Text("OpenAI compatible") })
                 }
                 OutlinedTextField(value = baseUrl, onValueChange = { baseUrl = it }, label = { Text("Base URL") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("API key") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("Gemini API key") }, modifier = Modifier.fillMaxWidth())
+                if (provider == Provider.GEMINI) {
+                    TextButton(onClick = {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey")))
+                    }) { Text("Get a Gemini API key • Create key") }
+                }
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = model,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Selected model") },
+                        trailingIcon = { TextButton(onClick = { modelMenuExpanded = true }, enabled = availableModels.isNotEmpty()) { Text("Choose") } },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    DropdownMenu(
+                        expanded = modelMenuExpanded,
+                        onDismissRequest = { modelMenuExpanded = false },
+                        modifier = Modifier.fillMaxWidth(0.92f)
+                    ) {
+                        availableModels.forEach { candidate ->
+                            DropdownMenuItem(
+                                text = { Text(candidate + if (candidate in setOf("gemini-4-hydrogen", "gemini-helium")) " • Free tier listed" else "") },
+                                onClick = { model = candidate; modelMenuExpanded = false }
+                            )
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         scope.launch {
                             status = "Fetching Gemini models…"
                             runCatching { LlmClient().listGeminiModels(currentSettings()) }
-                                .onSuccess { availableModels = it; status = "Found ${it.size} models supporting generateContent"; showModelPicker = it.isNotEmpty() }
+                                .onSuccess {
+                                    availableModels = it.sortedWith(compareBy<String> {
+                                        when (it) { "gemini-helium" -> 0; "gemini-4-hydrogen" -> 1; else -> 2 }
+                                    }.thenBy { it })
+                                    status = "Found ${it.size} models supporting generateContent. Free-tier availability is account and quota dependent."
+                                    modelMenuExpanded = it.isNotEmpty()
+                                    if (model !in it) model = availableModels.firstOrNull() ?: model
+                                }
                                 .onFailure { status = it.message ?: "Model discovery failed" }
                         }
                     }, modifier = Modifier.weight(1f), enabled = provider == Provider.GEMINI) { Text("Fetch / Refresh Models") }
-                    OutlinedButton(onClick = { if (availableModels.isNotEmpty()) showModelPicker = true }, enabled = availableModels.isNotEmpty()) { Text("Choose") }
                 }
                 OutlinedTextField(value = language, onValueChange = { language = it }, label = { Text("Language: auto / ar-EG / en-US") }, modifier = Modifier.fillMaxWidth())
                 Text("Voice • الصوت", style = MaterialTheme.typography.titleMedium)
@@ -160,14 +195,6 @@ class MainActivity : ComponentActivity() {
                         installedVoices.forEach { candidate -> TextButton(onClick = { voiceName = candidate; previewVoice.selectVoice(candidate); showVoicePicker = false }) { Text(candidate) } }
                     } },
                     confirmButton = { TextButton(onClick = { showVoicePicker = false }) { Text("Close") } }
-                )
-                if (showModelPicker) AlertDialog(
-                    onDismissRequest = { showModelPicker = false },
-                    title = { Text("Models supporting generateContent") },
-                    text = { Column(Modifier.height(320.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        availableModels.forEach { candidate -> TextButton(onClick = { model = candidate; showModelPicker = false }) { Text(candidate) } }
-                    } },
-                    confirmButton = { TextButton(onClick = { showModelPicker = false }) { Text("Close") } }
                 )
                 Text("Floating controls • أدوات عائمة", style = MaterialTheme.typography.titleLarge)
                 Button(
