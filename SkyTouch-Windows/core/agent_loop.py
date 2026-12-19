@@ -90,7 +90,7 @@ class AgentLoop:
                 continue
 
             if action.action == "done":
-                goal_words = set(re.findall(r"[\\w\\u0600-\\u06FF]+", goal.casefold()))
+                goal_words = set(re.findall(r"[\w\u0600-\u06FF]+", goal.casefold()))
                 compound_goal = bool(goal_words & {"and", "then", "after", "search", "find", "send", "type", "write", "select", "click", "و", "وبعدين", "ثم", "ابحث", "ابعت", "اكتب"}) or any(mark in goal for mark in (";", "،", ","))
                 completed_actions = sum(1 for item in history if isinstance(item.get("action"), dict) and item["action"].get("action") not in {"wait", "need_screenshot"})
                 if compound_goal and completed_actions < 2:
