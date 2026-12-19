@@ -112,7 +112,7 @@ class AgentLoop:
             elif action.action == "type" and action.submit:
                 target_text = "submit"
 
-            if not self.guard.confirm(goal, action.action, target_text or action.text):
+            if not self.guard.confirm(goal, action.action, target_text or action.text, action.needs_confirmation):
                 return {"status": "cancelled by user", "history": history}
 
             before = screen["hash"]
