@@ -1,5 +1,6 @@
 package com.skytouch.ui
 
+import android.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -21,6 +22,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.skytouch.R
+import com.skytouch.core.AgentAction
 import com.skytouch.core.AgentLoop
 import com.skytouch.core.CommandRouter
 import com.skytouch.core.LocalCommand
@@ -29,6 +31,7 @@ import com.skytouch.execution.AppLauncher
 import com.skytouch.execution.SkyAccessibilityService
 import com.skytouch.files.PdfCreator
 import com.skytouch.files.SafeDownloader
+import com.skytouch.safety.SafetyGuard
 import com.skytouch.voice.AndroidVoice
 import com.skytouch.voice.VoiceController
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +40,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 class FloatingOverlayService : Service() {
     private var root: LinearLayout? = null
@@ -276,6 +281,13 @@ class FloatingOverlayService : Service() {
                     val screen = access?.refreshScreen()?.toAgentContext().orEmpty()
                     val action = agent.plan(goal, screen)
                     statusView?.text = "Step $step: ${action.message.ifBlank { action.action }}"
+                    val needsConfirmation = action.needsConfirmation ||
+                        SafetyGuard().requiresUserControl(action.action + " " + action.reason)
+                    if (needsConfirmation && !confirmIrreversibleAction(action)) {
+                        showStatus("Action cancelled. No external change was made.")
+                        finished = true
+                        continue
+                    }
                     when (action.action) {
                         "open_app" -> {
                             val app = action.appName.orEmpty()
@@ -347,6 +359,30 @@ class FloatingOverlayService : Service() {
             }
         }
     }
+
+
+    private suspend fun confirmIrreversibleAction(action: AgentAction): Boolean =
+        suspendCancellableCoroutine { continuation ->
+            val dialog = AlertDialog.Builder(this)
+                .setTitle("Confirm irreversible action")
+                .setMessage("SkyTouch is about to perform: ${action.action}\n${action.reason}\n\nContinue?")
+                .setPositiveButton("Confirm") { _, _ ->
+                    if (continuation.isActive) continuation.resume(true)
+                }
+                .setNegativeButton("Cancel") { _, _ ->
+                    if (continuation.isActive) continuation.resume(false)
+                }
+                .setOnCancelListener {
+                    if (continuation.isActive) continuation.resume(false)
+                }
+                .create()
+            dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            dialog.setOnDismissListener {
+                if (continuation.isActive) continuation.resume(false)
+            }
+            continuation.invokeOnCancellation { dialog.dismiss() }
+            dialog.show()
+        }
 
     private suspend fun waitForScreenReady() {
         // Let app transitions and network-backed screens render before taking the next snapshot.
