@@ -34,7 +34,7 @@ class AgentLoop:
                 force_vision=False
             action=AgentAction.from_dict(await self.llm.complete(self.prompt.build(goal,screen,history,image),image))
             if action.action=="need_screenshot":
-                image,_=self.capture.capture(); force_vision=False
+                image,_=self.capture.capture(); force_vision=True
                 history.append({"action":"need_screenshot","result":"screenshot_attached"})
                 continue
             if action.action=="done":
@@ -60,5 +60,6 @@ class AgentLoop:
             after=self.tree.read()
             if before==after["hash"] or result not in ("ok","typed_via_paste","start_menu_search"):
                 force_vision=True
+            limiter.observe(after["hash"])
             history.append({"action":action.to_dict(),"result":result,"before":before,"after":after["hash"]})
         return {"status":"step_limit_reached","history":history}
