@@ -159,6 +159,7 @@ class FloatingOverlayService : Service() {
             text = "MIC"
             styleAction(this)
             setOnClickListener {
+                speech?.stopSpeaking()
                 if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     showStatus("Grant microphone permission in Android settings")
                 } else {
