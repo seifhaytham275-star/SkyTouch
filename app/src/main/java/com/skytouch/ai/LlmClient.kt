@@ -72,7 +72,7 @@ class LlmClient {
             val payload = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts",
                 JSONArray().put(JSONObject().put("text", "Reply with exactly: OK")))))
                 .put("generationConfig", JSONObject().put("maxOutputTokens", 8))
-            client.newCall(geminiRequest(settings, "POST", "models/${settings.model}:generateContent", payload.toString())).execute().use { response ->
+            client.newCall(geminiRequest(settings, "POST", "models/${settings.model.removePrefix("models/")}:generateContent", payload.toString())).execute().use { response ->
                 val raw = response.body?.string().orEmpty()
                 if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
                 "Connection successful • ${settings.model}"
@@ -98,7 +98,7 @@ class LlmClient {
             val payload = JSONObject()
                 .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
                 .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
-            geminiRequest(settings, "POST", "models/${settings.model}:generateContent", payload.toString())
+            geminiRequest(settings, "POST", "models/${settings.model.removePrefix("models/")}:generateContent", payload.toString())
         } else {
             val payload = JSONObject()
                 .put("model", settings.model)
