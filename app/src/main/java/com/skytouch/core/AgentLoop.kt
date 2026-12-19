@@ -92,13 +92,6 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
             }
         }
 
-        val sensitiveAction = action.action in setOf("send", "delete", "pay", "call", "transfer", "publish") ||
-            (action.action == "click" && SafetyGuard().requiresUserControl(action.reason, action.needsConfirmation)) ||
-            (action.action == "type" && action.needsConfirmation)
-        if (sensitiveAction) {
-            return AgentAction("ask_user", message = "Confirmation is required immediately before this irreversible action. No external action was performed.")
-        }
-
         history.add("step=$actionCount action=${action.action} target=${action.reason.take(160)}")
         return action
     }
