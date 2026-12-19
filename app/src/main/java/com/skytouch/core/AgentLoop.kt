@@ -3,7 +3,6 @@ package com.skytouch.core
 import com.skytouch.ai.LlmClient
 import com.skytouch.ai.PromptBuilder
 import com.skytouch.data.SettingsStore
-import com.skytouch.safety.SafetyGuard
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -60,10 +59,7 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
             history.forEach { appendLine(it) }
             appendLine("Return exactly one next action. Do not repeat completed steps.")
         }
-        val response = LlmClient().complete(
-            settings,
-            PromptBuilder().build(taskContext, screen)
-        )
+        val response = LlmClient().complete(settings, PromptBuilder().build(taskContext, screen))
         currentCoroutineContext().ensureActive()
         val jsonStart = response.indexOf('{')
         val jsonEnd = response.lastIndexOf('}')
@@ -78,12 +74,15 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
         }
 
         val allowed = setOf(
-            "back", "home", "recents", "open_app", "suggest_install", "click", "type",
+            "back", "home", "recents", "open_app", "suggest_install", "web_search", "click", "type",
             "scroll", "download", "create_pdf", "wait", "ask_user", "done"
         )
         if (action.action !in allowed) return AgentAction("ask_user", message = "Unsupported action: ${action.action}")
         if (action.action == "type" && action.text.orEmpty().length > 2000) {
             return AgentAction("ask_user", message = "Text is too long.")
+        }
+        if (action.action == "web_search" && action.text.orEmpty().isBlank()) {
+            return AgentAction("ask_user", message = "I need a search query before I can search the web.")
         }
         if (action.action == "click" && (action.nodeId == null || action.nodeId !in 0..159)) {
             return AgentAction("ask_user", message = "Invalid screen target.")
