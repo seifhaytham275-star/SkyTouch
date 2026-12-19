@@ -10,10 +10,11 @@ data class UiSnapshot(val elements: List<UiElement>, val stateHash: Int) {
     }
 }
 
-/** Reads visible labels and safe editable hints; never reads password or entered field contents. */
+/** Reads only the foreground app's visible labels and safe editable hints. */
 class UiTreeReader {
     fun read(service: AccessibilityService): UiSnapshot {
-        val root = service.rootInActiveWindow ?: return UiSnapshot(emptyList(), 0)
+        val root = (service as? com.skytouch.execution.SkyAccessibilityService)
+            ?.targetRootForAutomation() ?: return UiSnapshot(emptyList(), 0)
         val output = mutableListOf<UiElement>()
         try {
             fun visit(node: AccessibilityNodeInfo, depth: Int) {
