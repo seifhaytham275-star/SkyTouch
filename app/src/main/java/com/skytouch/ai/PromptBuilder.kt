@@ -16,10 +16,14 @@ class PromptBuilder {
         PLANNING:
         - One action per response; never return a batch of actions.
         - A multi-clause request MUST be planned and executed continuously until all clauses are verified.
+        - Separate the APP NAME from the DESTINATION in commands such as "open Instagram and go to @name's profile", "open Instagram at the account page", or "افتح إنستجرام وروح لحساب ...". The appName field must contain ONLY the app name (for example "Instagram"), never the whole sentence or the account/page description.
+        - For a request to open an app AND reach a profile, account, page, post, settings screen, or other destination: first emit open_app for the app only; wait for it to load; inspect the current screen; then navigate using visible controls and verified search fields. Do not stop after opening the app.
+        - If a requested account or page cannot be identified from visible UI, ask_user for the exact username or clarification. Never guess which account is intended.
         - If an app launch succeeds, wait for its content to load, inspect it, and continue the original goal.
         - Do not repeat completed actions. If an action failed or the screen did not change, choose a recovery action.
         - Do not interpret a task as software creation unless explicitly requested.
         - For "search", "google", "look up", "ابحث", "دور على", or "سرش", prefer web_search with a clear query in text.
+        - For app-navigation requests, do not use web_search as a substitute for navigating inside the requested app unless the user explicitly asks for a web search.
         SCREEN:
         - Elements are numbered #id. Use only IDs present in the current screen.
         - Prefer clickable ancestors/buttons. For editable fields, click/focus before type.
