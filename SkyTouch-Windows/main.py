@@ -7,6 +7,7 @@ from pathlib import Path
 import keyboard
 
 from core.agent_loop import AgentLoop
+from settings import open_settings
 from voice.edge_voice import NeuralVoice
 
 
@@ -29,9 +30,18 @@ def main():
     parser = argparse.ArgumentParser(description="SkyTouch Windows task agent")
     parser.add_argument("goal", nargs="?", help="Task to perform")
     parser.add_argument("--config", default="config.json")
+    parser.add_argument("--settings", action="store_true", help="Open the settings window")
     args = parser.parse_args()
+    if args.settings:
+        open_settings(args.config)
+        return
+
     config = load_config(args.config)
-    voice = NeuralVoice(enabled=bool(config.get("voice_enabled", True)), rate=str(config.get("voice_rate", "+0%")), volume=str(config.get("voice_volume", "+0%")))
+    voice = NeuralVoice(
+        enabled=bool(config.get("voice_enabled", True)),
+        rate=str(config.get("voice_rate", "+0%")),
+        volume=str(config.get("voice_volume", "+0%")),
+    )
     loop = asyncio.new_event_loop()
     abort = asyncio.Event()
     loop_thread = threading.Thread(target=loop.run_forever, daemon=True)
