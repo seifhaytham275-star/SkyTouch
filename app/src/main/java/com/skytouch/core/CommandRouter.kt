@@ -13,8 +13,11 @@ object CommandRouter {
     private val compoundWords = setOf(
         "and", "then", "after", "search", "find", "look", "send", "type", "write",
         "reply", "buy", "play", "call", "click", "tap", "enter", "select", "open",
+        "at", "to", "into", "profile", "account", "page", "post", "reel", "story",
+        "on", "for", "from", "with", "username",
         "و", "وبعدين", "ثم", "ابحث", "دور", "ابعت", "ارسل", "أرسل", "اكتب",
-        "رد", "شغل", "اتصل", "اضغط", "اختار", "حدد"
+        "رد", "شغل", "اتصل", "اضغط", "اختار", "حدد", "على", "إلى", "الى",
+        "حساب", "صفحة", "بروفايل", "منشور", "ريل", "ستوري", "عند", "داخل"
     )
 
     private fun normalize(raw: String) = raw.trim().lowercase().replace(Regex("\\s+"), " ")
