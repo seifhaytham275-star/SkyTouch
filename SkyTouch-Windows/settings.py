@@ -16,6 +16,7 @@ FREE_TIER_MODEL_IDS = {
     "gemini-3.6-flash",
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
+    "gemini-2.5-flash-lite",
 }
 
 
@@ -179,6 +180,7 @@ class SettingsWindow:
             "gemini-3.6-flash": 3,
             "gemini-3.5-flash-lite": 4,
             "gemini-3.1-flash-lite": 5,
+            "gemini-2.5-flash-lite": 6,
         }
         self.available_models = sorted(models, key=lambda name: (priority.get(name, len(priority)), name))
         free_count = sum(name in FREE_TIER_MODEL_IDS for name in self.available_models)
