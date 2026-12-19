@@ -308,7 +308,7 @@ class FloatingOverlayService : Service() {
                         }
                         "type" -> {
                             val text = action.text.orEmpty()
-                            if (access?.typeIntoFocusedField(text) != true) {
+                            if (access?.typeText(action.nodeId, text, false) != true) {
                                 showStatus("No safe non-password text field is focused")
                             } else {
                                 showStatus("Text entered. Checking the next step…")
