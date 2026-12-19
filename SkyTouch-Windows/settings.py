@@ -1,6 +1,7 @@
 import asyncio
 import json
 import tkinter as tk
+import webbrowser
 from pathlib import Path
 from tkinter import messagebox, ttk
 
@@ -23,8 +24,8 @@ class SettingsWindow:
         }
         self.root = tk.Tk()
         self.root.title("SkyTouch Settings")
-        self.root.geometry("620x560")
-        self.root.minsize(520, 480)
+        self.root.geometry("720x680")
+        self.root.minsize(600, 560)
         self.provider = tk.StringVar(value=self.config.get("provider", "gemini"))
         self.base_url = tk.StringVar(value=self.config.get("base_url", DEFAULT_GEMINI_BASE_URL))
         self.api_key = tk.StringVar(value=self.config.get("api_key", ""))
@@ -49,22 +50,23 @@ class SettingsWindow:
         ttk.Label(frame, text="Provider").grid(row=1, column=0, sticky="w", padx=(0, 12), pady=7)
         ttk.Combobox(frame, textvariable=self.provider, values=("gemini", "openai_compatible"), state="readonly").grid(row=1, column=1, sticky="ew", pady=7)
         field("Base URL", self.base_url, 2)
-        field("API key", self.api_key, 3, show="•")
-        ttk.Label(frame, text="Model").grid(row=4, column=0, sticky="w", padx=(0, 12), pady=7)
+        field("Gemini API key", self.api_key, 3, show="•")
+        ttk.Button(frame, text="Get a Gemini API key", command=lambda: webbrowser.open("https://aistudio.google.com/app/apikey")).grid(row=4, column=1, sticky="w", pady=(0, 8))
+        ttk.Label(frame, text="Model").grid(row=5, column=0, sticky="w", padx=(0, 12), pady=7)
         self.model_box = ttk.Combobox(frame, textvariable=self.model)
-        self.model_box.grid(row=4, column=1, sticky="ew", pady=7)
+        self.model_box.grid(row=5, column=1, sticky="ew", pady=7)
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=5, column=0, columnspan=2, sticky="ew", pady=8)
+        buttons.grid(row=6, column=0, columnspan=2, sticky="ew", pady=8)
         ttk.Button(buttons, text="Fetch / Refresh Models", command=self.refresh_models).pack(side="left", padx=(0, 8))
         ttk.Button(buttons, text="Check configuration", command=self.check_configuration).pack(side="left")
 
-        ttk.Separator(frame).grid(row=6, column=0, columnspan=2, sticky="ew", pady=12)
-        ttk.Checkbutton(frame, text="Voice output enabled", variable=self.voice_enabled).grid(row=7, column=0, columnspan=2, sticky="w")
-        field("Neural voice rate", self.voice_rate, 8)
-        ttk.Label(frame, text="Arabic text uses ar-EG-SalmaNeural; English text uses en-US-AriaNeural.").grid(row=9, column=0, columnspan=2, sticky="w", pady=6)
-        ttk.Button(frame, text="Save settings", command=self.save).grid(row=10, column=0, columnspan=2, sticky="ew", pady=12)
-        ttk.Label(frame, textvariable=self.status, wraplength=560).grid(row=11, column=0, columnspan=2, sticky="w", pady=8)
+        ttk.Separator(frame).grid(row=7, column=0, columnspan=2, sticky="ew", pady=12)
+        ttk.Checkbutton(frame, text="Voice output enabled", variable=self.voice_enabled).grid(row=8, column=0, columnspan=2, sticky="w")
+        field("Neural voice rate", self.voice_rate, 9)
+        ttk.Label(frame, text="Arabic text uses ar-EG-SalmaNeural; English text uses en-US-AriaNeural.").grid(row=10, column=0, columnspan=2, sticky="w", pady=6)
+        ttk.Button(frame, text="Save settings", command=self.save).grid(row=11, column=0, columnspan=2, sticky="ew", pady=12)
+        ttk.Label(frame, textvariable=self.status, wraplength=560).grid(row=12, column=0, columnspan=2, sticky="w", pady=8)
 
     def _current_config(self) -> dict:
         config = dict(self.config)
@@ -85,8 +87,10 @@ class SettingsWindow:
             if not models:
                 self.status.set("The API returned no models supporting generateContent.")
                 return
+            priority = {"gemini-helium": 0, "gemini-4-hydrogen": 1}
+            models = sorted(models, key=lambda name: (priority.get(name, 2), name))
             self.model_box.configure(values=models)
-            self.status.set(f"Loaded {len(models)} models supporting generateContent.")
+            self.status.set(f"Loaded {len(models)} models supporting generateContent. Free-tier access depends on your Google account and quota.")
             if self.model.get() not in models:
                 preferred = next((name for name in models if name == DEFAULT_GEMINI_MODEL), models[0])
                 self.model.set(preferred)
