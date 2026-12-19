@@ -10,7 +10,7 @@ class PromptBuilder {
         Return done ONLY if isGoalFullyComplete is true: every requested part has been visibly verified on screen.
         If evidence is missing, do not return done; take another safe action or ask_user with the blocker. Android screen capture is unavailable in this build; rely on Accessibility nodes and never claim a screenshot was captured.
         Schema: {"action":"...","nodeId":0,"text":"...","appName":"...","direction":"down","message":"...","needsConfirmation":false,"reason":"..."}
-        Allowed actions: open_app, suggest_install, back, home, recents, click, type, scroll, download, create_pdf, ask_user, done.
+        Allowed actions: open_app, suggest_install, back, home, recents, click, type, scroll, wait, download, create_pdf, ask_user, done.
         PLANNING:
         - One action per response; never return a batch of actions.
         - A multi-clause request MUST be planned and executed continuously until all clauses are verified.
