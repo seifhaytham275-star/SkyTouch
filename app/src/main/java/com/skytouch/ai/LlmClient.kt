@@ -44,9 +44,11 @@ class LlmClient {
     }
 
     private fun geminiRequest(settings: AgentSettings, method: String, path: String, body: String? = null): Request {
-        val url = (geminiRoot(settings.baseUrl) + "/v1beta/" + path.trimStart('/'))
-            .toHttpUrl().newBuilder().addQueryParameter("key", settings.apiKey).build()
-        val builder = Request.Builder().url(url).header("Accept", "application/json")
+        val url = (geminiRoot(settings.baseUrl) + "/v1beta/" + path.trimStart('/')).toHttpUrl()
+        val builder = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+            .header("x-goog-api-key", settings.apiKey)
         if (method == "POST") builder.post((body ?: "{}").toRequestBody("application/json".toMediaType()))
         else builder.get()
         return builder.build()
