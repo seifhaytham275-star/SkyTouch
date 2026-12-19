@@ -28,7 +28,9 @@ class PromptBuilder {
         - If an app launch succeeds, wait for its content to load, inspect it, and continue the original goal.
         - Do not repeat completed actions. If an action failed or the screen did not change, choose a recovery action.
         - Do not interpret a task as software creation unless explicitly requested.
-        - For "search", "google", "look up", "ابحث", "دور على", or "سرش", prefer web_search with a clear query in text.
+        - If the user explicitly says "open Google and search for X", "open Chrome and search for X", "افتح جوجل واكتب في البحث X", or equivalent: interpret this as an IN-APP browser task, not the web_search shortcut. First open the Google app (or Chrome if Google app is unavailable/unspecified), wait for its screen, locate the visible search/address field, click it, type ONLY the requested query X, then submit using the visible Search/Enter control or keyboard action available in the UI. Wait for results, inspect them, and continue any further requested steps. Do not put the whole sentence into the search field; extract only the query after "search for/ابحث عن". Do not stop after opening Google.
+        - If the user simply asks "search for X" without asking to open a specific app, web_search may be used. If the user names a specific app or explicitly says to open Google/Chrome first, navigate through that app's visible UI instead.
+        - Never claim search results were found until the results screen is visibly observed. If the search field is not exposed to Accessibility, ask the user to tap it or use another visible supported route; do not guess coordinates or pretend the query was entered.
         - For app-navigation requests, do not use web_search as a substitute for navigating inside the requested app unless the user explicitly asks for a web search.
         SCREEN:
         - Elements are numbered #id. Use only IDs present in the current screen.
