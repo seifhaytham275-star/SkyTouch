@@ -19,16 +19,28 @@ object CommandRouter {
         if (s in setOf("scroll down", "انزل تحت", "اسحب لأسفل")) return LocalCommand.Scroll("down")
         if (s in setOf("scroll up", "اطلع فوق", "اسحب لأعلى")) return LocalCommand.Scroll("up")
 
-        // Route only a standalone app-launch command locally. Compound instructions
-        // such as "open Instagram and search ..." must go to the agent planner.
-        val hasFollowUp = Regex("\\b(and|then|search|find|look for|inside|in)\\b").containsMatchIn(s) ||
-            listOf(" وابحث", " ثم ", " وبعدها ", " دور على ", " ابحث عن ").any { s.contains(it) }
-        if (hasFollowUp) return null
-
         val prefixes = listOf("open ", "افتح ")
-        val app = prefixes.firstNotNullOfOrNull { prefix ->
+        val body = prefixes.firstNotNullOfOrNull { prefix ->
             s.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)?.trim()
         }
-        return app?.takeIf { it.isNotBlank() }?.let(LocalCommand::OpenApp)
+
+        // Speech recognition often turns "search" into a nearby Arabic/English word.
+        // If a known app is followed by ANY extra words, keep it as an agent task.
+        val knownApps = listOf(
+            "instagram", "إنستجرام", "انستجرام", "انستغرام", "إنستغرام",
+            "tiktok", "تيك توك", "youtube", "يوتيوب", "whatsapp", "واتساب"
+        )
+        if (body != null && knownApps.any { app -> body == app || body.startsWith("$app ") }) {
+            if (body != knownApps.firstOrNull { body == it }) return null
+        }
+
+        val hasFollowUp = Regex("\\b(and|then|search|find|look for|inside|in)\\b").containsMatchIn(s) ||
+            listOf(
+                " وابحث", " ثم ", " وبعدها ", " دور على ", " ابحث عن ",
+                " دور على", " ابحث", " سيرش", " سوشيال ", " search "
+            ).any { s.contains(it) }
+        if (hasFollowUp) return null
+
+        return body?.takeIf { it.isNotBlank() }?.let(LocalCommand::OpenApp)
     }
 }
