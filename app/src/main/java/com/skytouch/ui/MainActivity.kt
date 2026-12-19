@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -32,11 +34,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.launch
+import com.skytouch.ai.LlmClient
 import com.skytouch.data.AgentSettings
 import com.skytouch.data.Provider
 import com.skytouch.data.SettingsStore
@@ -61,6 +66,10 @@ class MainActivity : ComponentActivity() {
         var model by remember { mutableStateOf(initial.model) }
         var language by remember { mutableStateOf(initial.language) }
         var status by remember { mutableStateOf("Ready • جاهز") }
+        var availableModels by remember { mutableStateOf(emptyList<String>()) }
+        var showModelPicker by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        fun currentSettings() = AgentSettings(provider, baseUrl, apiKey, model, language, 20)
 
         MaterialTheme(colorScheme = darkColorScheme(
             primary = Color(0xFF55D6BE),
@@ -99,21 +108,47 @@ class MainActivity : ComponentActivity() {
                 OutlinedTextField(value = baseUrl, onValueChange = { baseUrl = it }, label = { Text("Base URL") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("API key") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model") }, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            status = "Fetching Gemini models…"
+                            runCatching { LlmClient().listGeminiModels(currentSettings()) }
+                                .onSuccess { availableModels = it; status = "Found ${it.size} models supporting generateContent"; showModelPicker = it.isNotEmpty() }
+                                .onFailure { status = it.message ?: "Model discovery failed" }
+                        }
+                    }, modifier = Modifier.weight(1f), enabled = provider == Provider.GEMINI) { Text("Fetch / Refresh Models") }
+                    OutlinedButton(onClick = { if (availableModels.isNotEmpty()) showModelPicker = true }, enabled = availableModels.isNotEmpty()) { Text("Choose") }
+                }
                 OutlinedTextField(value = language, onValueChange = { language = it }, label = { Text("Language: auto / ar-EG / en-US") }, modifier = Modifier.fillMaxWidth())
                 Text("Voice • الصوت", style = MaterialTheme.typography.titleMedium)
                 Text("Uses the voice engine installed on your Android device. No extra voice API key is needed.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                 Button(
                     onClick = {
-                        store.save(AgentSettings(provider, baseUrl, apiKey, model, language, 12))
+                        store.save(currentSettings())
                         status = "Settings encrypted and saved"
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Save settings") }
                 OutlinedButton(
-                    onClick = { status = if (apiKey.isBlank()) "Enter an API key first" else "AI settings are present. Save to apply them." },
+                    onClick = {
+                        scope.launch {
+                            status = "Testing selected model…"
+                            runCatching { LlmClient().testConfiguration(currentSettings()) }
+                                .onSuccess { status = it }
+                                .onFailure { status = it.message ?: "Configuration test failed" }
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Check configuration") }
 
+                if (showModelPicker) AlertDialog(
+                    onDismissRequest = { showModelPicker = false },
+                    title = { Text("Models supporting generateContent") },
+                    text = { Column(Modifier.height(320.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        availableModels.forEach { candidate -> TextButton(onClick = { model = candidate; showModelPicker = false }) { Text(candidate) } }
+                    } },
+                    confirmButton = { TextButton(onClick = { showModelPicker = false }) { Text("Close") } }
+                )
                 Text("Floating controls • أدوات عائمة", style = MaterialTheme.typography.titleLarge)
                 Button(
                     onClick = {
