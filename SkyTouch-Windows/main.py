@@ -31,7 +31,7 @@ def main():
     parser.add_argument("--config", default="config.json")
     args = parser.parse_args()
     config = load_config(args.config)
-    voice = NeuralVoice(enabled=bool(config.get("voice_enabled", True)))
+    voice = NeuralVoice(enabled=bool(config.get("voice_enabled", True)), rate=str(config.get("voice_rate", "+0%")), volume=str(config.get("voice_volume", "+0%")))
     loop = asyncio.new_event_loop()
     abort = asyncio.Event()
     loop_thread = threading.Thread(target=loop.run_forever, daemon=True)
@@ -45,7 +45,7 @@ def main():
 
     def execute(goal: str):
         voice.stop()
-        abort.clear()
+        loop.call_soon_threadsafe(abort.clear)
         future = asyncio.run_coroutine_threadsafe(run_goal(goal, config, abort, voice), loop)
         try:
             future.result()
