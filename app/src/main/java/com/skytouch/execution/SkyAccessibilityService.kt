@@ -9,7 +9,11 @@ import com.skytouch.perception.UiSnapshot
 
 class SkyAccessibilityService : AccessibilityService() {
     private val reader = UiTreeReader()
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) { latestSnapshot = reader.read(this) }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        latestSnapshot = reader.read(this)
+    }
+
     override fun onInterrupt() = Unit
 
     override fun onServiceConnected() {
@@ -23,17 +27,37 @@ class SkyAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
+    /**
+     * The floating panel is a separate Android window. Never use its accessibility
+     * tree as the task target; select the active/focused window belonging to another app.
+     */
+    fun targetRootForAutomation(): AccessibilityNodeInfo? {
+        val targetWindow = windows
+            .filter { it.root?.packageName?.toString() != packageName }
+            .maxByOrNull { window ->
+                (if (window.isFocused) 4 else 0) +
+                    (if (window.isActive) 2 else 0) +
+                    (if (window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) 1 else 0)
+            }
+        val targetRoot = targetWindow?.root
+        if (targetRoot != null && targetRoot.packageName?.toString() != packageName) return targetRoot
+
+        val activeRoot = rootInActiveWindow
+        if (activeRoot != null && activeRoot.packageName?.toString() != packageName) return activeRoot
+        activeRoot?.recycle()
+        return null
+    }
+
     fun refreshScreen(): UiSnapshot = reader.read(this).also { latestSnapshot = it }
     fun back(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
     fun home(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
     fun recents(): Boolean = performGlobalAction(GLOBAL_ACTION_RECENTS)
 
-    /** IDs are short-lived and valid only for the most recently read screen. */
+    /** IDs are short-lived and valid only for the most recently read target-app screen. */
     fun clickElement(id: Int): Boolean = withNode(id) { node ->
         if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             true
         } else {
-            // Many apps (including social apps) put the visible text inside a clickable parent.
             var parent = node.parent
             var depth = 0
             var clicked = false
@@ -57,23 +81,28 @@ class SkyAccessibilityService : AccessibilityService() {
 
     fun typeIntoFocusedField(value: String): Boolean {
         if (value.length > 2000 || value.contains(Regex("[\\u0000-\\u0008]"))) return false
-        val root = rootInActiveWindow ?: return false
+        val root = targetRootForAutomation() ?: return false
         return try {
             val focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
             try {
                 if (!focus.isEditable || focus.isPassword) return false
-                val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
+                val args = Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                }
                 focus.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
             } finally { focus.recycle() }
         } finally { root.recycle() }
     }
 
     fun scrollScreen(direction: String): Boolean {
-        val root = rootInActiveWindow ?: return false
+        val root = targetRootForAutomation() ?: return false
         return try {
             val target = findScrollable(root) ?: return false
             try {
-                target.performAction(if (direction == "up") AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                target.performAction(
+                    if (direction == "up") AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                    else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                )
             } finally { target.recycle() }
         } finally { root.recycle() }
     }
@@ -90,7 +119,7 @@ class SkyAccessibilityService : AccessibilityService() {
 
     private fun withNode(id: Int, action: (AccessibilityNodeInfo) -> Boolean): Boolean {
         if (id !in 0..159) return false
-        val root = rootInActiveWindow ?: return false
+        val root = targetRootForAutomation() ?: return false
         return try {
             var index = 0
             fun visit(node: AccessibilityNodeInfo, depth: Int): Boolean? {
