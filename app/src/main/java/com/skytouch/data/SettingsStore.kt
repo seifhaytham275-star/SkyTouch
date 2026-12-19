@@ -39,7 +39,7 @@ class SettingsStore(context: Context) {
             .putString("apiKey", settings.apiKey)
             .putString("model", settings.model.trim())
             .putString("language", settings.language)
-            .putInt("maxSteps", settings.maxSteps.coerceIn(1, 12))
+            .putInt("maxSteps", settings.maxSteps.coerceIn(1, 20))
             .apply()
     }
 }
