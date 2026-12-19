@@ -12,9 +12,7 @@ data class AgentSettings(
     val apiKey: String = "",
     val model: String = "gemini-2.0-flash",
     val language: String = "auto",
-    val maxSteps: Int = 12,
-    val elevenLabsKey: String = "",
-    val elevenLabsVoiceId: String = ""
+    val maxSteps: Int = 12
 )
 
 class SettingsStore(context: Context) {
@@ -30,9 +28,7 @@ class SettingsStore(context: Context) {
         apiKey = prefs.getString("apiKey", "") ?: "",
         model = prefs.getString("model", "gemini-2.0-flash") ?: "gemini-2.0-flash",
         language = prefs.getString("language", "auto") ?: "auto",
-        maxSteps = prefs.getInt("maxSteps", 12).coerceIn(1, 12),
-        elevenLabsKey = prefs.getString("elevenLabsKey", "") ?: "",
-        elevenLabsVoiceId = prefs.getString("elevenLabsVoiceId", "") ?: ""
+        maxSteps = prefs.getInt("maxSteps", 12).coerceIn(1, 12)
     )
     fun save(settings: AgentSettings) {
         prefs.edit()
@@ -42,8 +38,6 @@ class SettingsStore(context: Context) {
             .putString("model", settings.model.trim())
             .putString("language", settings.language)
             .putInt("maxSteps", settings.maxSteps.coerceIn(1, 12))
-            .putString("elevenLabsKey", settings.elevenLabsKey)
-            .putString("elevenLabsVoiceId", settings.elevenLabsVoiceId.trim())
             .apply()
     }
 }
