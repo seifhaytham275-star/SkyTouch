@@ -52,8 +52,8 @@ class SettingsWindow:
         field("Base URL", self.base_url, 2)
         field("Gemini API key", self.api_key, 3, show="•")
         ttk.Button(frame, text="Get a Gemini API key", command=lambda: webbrowser.open("https://aistudio.google.com/app/apikey")).grid(row=4, column=1, sticky="w", pady=(0, 8))
-        ttk.Label(frame, text="Model").grid(row=5, column=0, sticky="w", padx=(0, 12), pady=7)
-        self.model_box = ttk.Combobox(frame, textvariable=self.model)
+        ttk.Label(frame, text="Model (refresh to load available choices)").grid(row=5, column=0, sticky="w", padx=(0, 12), pady=7)
+        self.model_box = ttk.Combobox(frame, textvariable=self.model, state="readonly")
         self.model_box.grid(row=5, column=1, sticky="ew", pady=7)
 
         buttons = ttk.Frame(frame)
@@ -65,6 +65,7 @@ class SettingsWindow:
         ttk.Checkbutton(frame, text="Voice output enabled", variable=self.voice_enabled).grid(row=8, column=0, columnspan=2, sticky="w")
         field("Neural voice rate", self.voice_rate, 9)
         ttk.Label(frame, text="Arabic text uses ar-EG-SalmaNeural; English text uses en-US-AriaNeural.").grid(row=10, column=0, columnspan=2, sticky="w", pady=6)
+        ttk.Label(frame, text="Free-tier model access and limits depend on your Google account.").grid(row=10, column=0, columnspan=2, sticky="w", pady=(24, 4))
         ttk.Button(frame, text="Save settings", command=self.save).grid(row=11, column=0, columnspan=2, sticky="ew", pady=12)
         ttk.Label(frame, textvariable=self.status, wraplength=560).grid(row=12, column=0, columnspan=2, sticky="w", pady=8)
 
