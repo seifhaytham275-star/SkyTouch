@@ -32,15 +32,20 @@ class SkyAccessibilityService : AccessibilityService() {
      * tree as the task target; select the active/focused window belonging to another app.
      */
     fun targetRootForAutomation(): AccessibilityNodeInfo? {
-        val targetWindow = windows
-            .filter { it.root?.packageName?.toString() != packageName }
-            .maxByOrNull { window ->
-                (if (window.isFocused) 4 else 0) +
+        val candidates = windows.mapNotNull { window ->
+            val root = window.root ?: return@mapNotNull null
+            if (root.packageName?.toString() == packageName) {
+                root.recycle()
+                null
+            } else {
+                Triple(window, root, (if (window.isFocused) 4 else 0) +
                     (if (window.isActive) 2 else 0) +
-                    (if (window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) 1 else 0)
+                    (if (window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) 1 else 0))
             }
-        val targetRoot = targetWindow?.root
-        if (targetRoot != null && targetRoot.packageName?.toString() != packageName) return targetRoot
+        }
+        val selected = candidates.maxByOrNull { it.third }
+        candidates.filter { it !== selected }.forEach { it.second.recycle() }
+        if (selected != null) return selected.second
 
         val activeRoot = rootInActiveWindow
         if (activeRoot != null && activeRoot.packageName?.toString() != packageName) return activeRoot
