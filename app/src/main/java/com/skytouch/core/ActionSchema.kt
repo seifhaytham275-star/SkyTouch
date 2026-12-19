@@ -11,7 +11,10 @@ data class UiElement(
     val bounds: String = "",
     val clickable: Boolean = false,
     val editable: Boolean = false,
-    val scrollable: Boolean = false
+    val scrollable: Boolean = false,
+    val hintText: String = "",
+    val viewId: String = "",
+    val focused: Boolean = false
 )
 
 @Serializable
