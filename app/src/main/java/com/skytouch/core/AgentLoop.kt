@@ -18,6 +18,12 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
 
     fun attach(job: Job) { this.job = job }
 
+    fun recordExecution(action: AgentAction, result: String, screen: String) {
+        if (action.action != "wait" && action.action != "done" && action.action != "ask_user") {
+            history.add("result=verified step=" + actionCount + " action=" + action.action + " outcome=" + result + " screen=" + screen.take(1200))
+        }
+    }
+
     fun stop() {
         job?.cancel()
         job = null
@@ -73,7 +79,7 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
 
         val allowed = setOf(
             "back", "home", "recents", "open_app", "suggest_install", "click", "type",
-            "scroll", "download", "create_pdf", "ask_user", "done"
+            "scroll", "download", "create_pdf", "wait", "ask_user", "done"
         )
         if (action.action !in allowed) return AgentAction("ask_user", message = "Unsupported action: ${action.action}")
         if (action.action == "type" && action.text.orEmpty().length > 2000) {
@@ -87,8 +93,9 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
             val compound = Regex("\\b(and|then|search|find|send|type|write|select)\\b|(?:^|\\s)(و|وبعدين|ثم|ابحث|ابعت|اكتب)(?:\\s|$)", RegexOption.IGNORE_CASE)
                 .containsMatchIn(goal)
             val onlyOpen = Regex("^\\s*(open|افتح)\\s+[^,;،]+\\s*$", RegexOption.IGNORE_CASE).matches(goal)
-            if (compound || (history.any { it.contains("action=open_app") } && !onlyOpen)) {
-                return AgentAction("ask_user", message = "The planner reported completion before the compound goal was verified. Re-run the remaining steps.")
+            val verifiedSteps = history.count { it.startsWith("result=verified") }
+            if ((compound && verifiedSteps < 2) || (history.any { it.contains("action=open_app") } && !onlyOpen && verifiedSteps < 2)) {
+                return AgentAction("wait", message = "Checking the next screen before marking the task complete.")
             }
         }
 
