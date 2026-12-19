@@ -6,7 +6,7 @@ import com.skytouch.core.UiElement
 
 data class UiSnapshot(val elements: List<UiElement>, val stateHash: Int) {
     fun toAgentContext(): String = elements.joinToString("\n") {
-        "#${it.id} ${it.className} label='${it.text.take(100)}' desc='${it.contentDesc.take(100)}' bounds=${it.bounds} clickable=${it.clickable} editable=${it.editable} scrollable=${it.scrollable}"
+        "#${it.id} ${it.className} label='${it.text.take(100)}' desc='${it.contentDesc.take(100)}' bounds=${it.bounds} clickable=${it.clickable} editable=${it.editable} scrollable=${it.scrollable} hint='${it.hintText.take(80)}' viewId='${it.viewId}' focused=${it.focused}"
     }
 }
 
@@ -36,7 +36,10 @@ class UiTreeReader {
                         bounds = "${rect.left},${rect.top},${rect.right},${rect.bottom}",
                         clickable = node.isClickable,
                         editable = editable,
-                        scrollable = node.isScrollable
+                        scrollable = node.isScrollable,
+                        hintText = if (!password) node.hintText?.toString().orEmpty().take(120) else "",
+                        viewId = node.viewIdResourceName.orEmpty().take(160),
+                        focused = node.isFocused
                     )
                 }
                 for (i in 0 until node.childCount) {
