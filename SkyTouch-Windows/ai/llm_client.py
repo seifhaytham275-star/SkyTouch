@@ -10,7 +10,7 @@ DEFAULT_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com"
 
 def _gemini_root(base_url: str) -> str:
     value = (base_url or DEFAULT_GEMINI_BASE_URL).strip().rstrip("/")
-    if value.lower().endswith("/v1beta"):
+    while value.lower().endswith("/v1beta"):
         value = value[:-7].rstrip("/")
     return value
 
@@ -54,17 +54,35 @@ class LlmClient:
             raise RuntimeError("Set api_key in config.json.")
         if self.c.get("provider", "gemini") != "gemini":
             raise RuntimeError("Model discovery is available for the Gemini provider.")
+        discovered: set[str] = set()
+        page_token: str | None = None
         async with httpx.AsyncClient(timeout=30) as client:
-            response = await client.get(self._gemini_url("models"), params={"key": key})
-        if not response.is_success:
-            raise _provider_error(response)
-        models = response.json().get("models", [])
-        return sorted({
-            str(item.get("name", "")).removeprefix("models/")
-            for item in models
-            if "generateContent" in item.get("supportedGenerationMethods", [])
-            and item.get("name")
-        })
+            while True:
+                params = {"key": key, "pageSize": "100"}
+                if page_token:
+                    params["pageToken"] = page_token
+                response = await client.get(self._gemini_url("models"), params=params)
+                if not response.is_success:
+                    raise _provider_error(response)
+                payload = response.json()
+                for item in payload.get("models", []):
+                    if (
+                        "generateContent" in item.get("supportedGenerationMethods", [])
+                        and item.get("name")
+                    ):
+                        discovered.add(str(item["name"]).removeprefix("models/"))
+                page_token = payload.get("nextPageToken")
+                if not page_token:
+                    break
+        priority = [
+            "gemini-helium",
+            "gemini-4-hydrogen",
+            "gemini-3.8-flash",
+            "gemini-3.6-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
+        ]
+        return sorted(discovered, key=lambda name: (priority.index(name) if name in priority else len(priority), name))
 
     async def test_configuration(self) -> str:
         provider = self.c.get("provider", "gemini")
@@ -104,7 +122,7 @@ class LlmClient:
                 if image_b64:
                     parts.append({"inline_data": {"mime_type": "image/jpeg", "data": image_b64}})
                 response = await client.post(
-                    self._gemini_url(f"models/{model}:generateContent"),
+                    self._gemini_url("models/" + str(model).removeprefix("models/") + ":generateContent"),
                     params={"key": key},
                     json={"contents": [{"parts": parts}],
                           "generationConfig": {"responseMimeType": "application/json"}},
