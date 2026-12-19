@@ -12,7 +12,7 @@ data class AgentSettings(
     val apiKey: String = "",
     val model: String = "gemini-2.0-flash",
     val language: String = "auto",
-    val maxSteps: Int = 12
+    val maxSteps: Int = 20
 )
 
 class SettingsStore(context: Context) {
@@ -30,7 +30,7 @@ class SettingsStore(context: Context) {
         apiKey = prefs.getString("apiKey", "") ?: "",
         model = prefs.getString("model", "gemini-2.0-flash") ?: "gemini-2.0-flash",
         language = prefs.getString("language", "auto") ?: "auto",
-        maxSteps = prefs.getInt("maxSteps", 12).coerceIn(1, 12)
+        maxSteps = prefs.getInt("maxSteps", 12).coerceIn(1, 20)
     )
     fun save(settings: AgentSettings) {
         prefs.edit()
