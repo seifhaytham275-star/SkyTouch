@@ -31,6 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import com.skytouch.data.AgentSettings
 import com.skytouch.data.Provider
 import com.skytouch.data.SettingsStore
 import com.skytouch.execution.SkyAccessibilityService
+import com.skytouch.voice.AndroidVoice
 
 class MainActivity : ComponentActivity() {
     private lateinit var store: SettingsStore
@@ -65,11 +67,16 @@ class MainActivity : ComponentActivity() {
         var apiKey by remember { mutableStateOf(initial.apiKey) }
         var model by remember { mutableStateOf(initial.model) }
         var language by remember { mutableStateOf(initial.language) }
+        var voiceName by remember { mutableStateOf(initial.voiceName) }
+        var installedVoices by remember { mutableStateOf(emptyList<String>()) }
+        var showVoicePicker by remember { mutableStateOf(false) }
+        val previewVoice = remember { AndroidVoice(this@MainActivity, initial.language, initial.voiceName) }
+        DisposableEffect(previewVoice) { onDispose { previewVoice.shutdown() } }
         var status by remember { mutableStateOf("Ready • جاهز") }
         var availableModels by remember { mutableStateOf(emptyList<String>()) }
         var showModelPicker by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
-        fun currentSettings() = AgentSettings(provider, baseUrl, apiKey, model, language, 20)
+        fun currentSettings() = AgentSettings(provider, baseUrl, apiKey, model, language, 20, voiceName)
 
         MaterialTheme(colorScheme = darkColorScheme(
             primary = Color(0xFF55D6BE),
@@ -121,7 +128,12 @@ class MainActivity : ComponentActivity() {
                 }
                 OutlinedTextField(value = language, onValueChange = { language = it }, label = { Text("Language: auto / ar-EG / en-US") }, modifier = Modifier.fillMaxWidth())
                 Text("Voice • الصوت", style = MaterialTheme.typography.titleMedium)
-                Text("Uses the voice engine installed on your Android device. No extra voice API key is needed.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                Text("Select an installed Android voice. Network voices are preferred when available; voice quality depends on the installed TTS engine.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = voiceName, onValueChange = { voiceName = it; previewVoice.selectVoice(it) }, label = { Text("Preferred installed voice name") }, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { installedVoices = previewVoice.availableVoiceNames(); showVoicePicker = installedVoices.isNotEmpty(); status = if (installedVoices.isEmpty()) "No matching voices are ready yet. Try refresh again after the TTS engine initializes." else "Found ${installedVoices.size} installed voices" }, modifier = Modifier.weight(1f)) { Text("Refresh voices") }
+                    OutlinedButton(onClick = { previewVoice.selectVoice(voiceName); previewVoice.speak(if (language.startsWith("ar")) "مرحباً، هذا اختبار صوت سكاي تاتش." else "Hello. This is a SkyTouch voice test.") }) { Text("Preview") }
+                }
                 Button(
                     onClick = {
                         store.save(currentSettings())
@@ -141,6 +153,14 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Check configuration") }
 
+                if (showVoicePicker) AlertDialog(
+                    onDismissRequest = { showVoicePicker = false },
+                    title = { Text("Installed voices") },
+                    text = { Column(Modifier.height(300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        installedVoices.forEach { candidate -> TextButton(onClick = { voiceName = candidate; previewVoice.selectVoice(candidate); showVoicePicker = false }) { Text(candidate) } }
+                    } },
+                    confirmButton = { TextButton(onClick = { showVoicePicker = false }) { Text("Close") } }
+                )
                 if (showModelPicker) AlertDialog(
                     onDismissRequest = { showModelPicker = false },
                     title = { Text("Models supporting generateContent") },
