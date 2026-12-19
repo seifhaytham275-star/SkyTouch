@@ -111,6 +111,7 @@ class MainActivity : ComponentActivity() {
 
                 Spacer(Modifier.height(4.dp))
                 Text("AI configuration • إعداد الذكاء الاصطناعي", style = MaterialTheme.typography.titleLarge)
+                Text("Fetch models from your API key. Free-tier labels follow Google pricing; actual access and limits depend on your account.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = provider == Provider.GEMINI, onClick = { provider = Provider.GEMINI }, label = { Text("Gemini") })
                     FilterChip(selected = provider == Provider.OPENAI_COMPAT, onClick = { provider = Provider.OPENAI_COMPAT }, label = { Text("OpenAI compatible") })
@@ -138,7 +139,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         availableModels.forEach { candidate ->
                             DropdownMenuItem(
-                                text = { Text(candidate + if (candidate in setOf("gemini-4-hydrogen", "gemini-helium")) " • Free tier listed" else "") },
+                                text = { Text(candidate + if (candidate in setOf("gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")) " • Free tier listed" else "") },
                                 onClick = { model = candidate; modelMenuExpanded = false }
                             )
                         }
