@@ -2,6 +2,9 @@ package com.skytouch.execution
 
 import android.accessibilityservice.AccessibilityService
 import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.skytouch.perception.UiTreeReader
@@ -84,19 +87,58 @@ class SkyAccessibilityService : AccessibilityService() {
         }
     }
 
-    fun typeIntoFocusedField(value: String): Boolean {
+    fun typeIntoFocusedField(value: String): Boolean = typeText(null, value, false)
+
+    fun typeText(nodeId: Int?, value: String, submit: Boolean = false): Boolean {
         if (value.length > 2000 || value.contains(Regex("[\\u0000-\\u0008]"))) return false
+        if (nodeId != null) {
+            val focused = withNode(nodeId) { node ->
+                if (!node.isEditable || node.isPassword) false
+                else node.performAction(AccessibilityNodeInfo.ACTION_FOCUS) ||
+                    node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            if (!focused) return false
+        }
+        Thread.sleep(250)
         val root = targetRootForAutomation() ?: return false
-        return try {
-            val focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
-            try {
-                if (!focus.isEditable || focus.isPassword) return false
-                val args = Bundle().apply {
-                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
-                }
-                focus.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-            } finally { focus.recycle() }
-        } finally { root.recycle() }
+        var focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        root.recycle()
+        if (focus == null && nodeId != null) {
+            withNode(nodeId) { node ->
+                if (node.isEditable && !node.isPassword) {
+                    node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                    true
+                } else false
+            }
+            val retryRoot = targetRootForAutomation() ?: return false
+            focus = retryRoot.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            retryRoot.recycle()
+        }
+        val target = focus ?: return false
+        try {
+            if (!target.isEditable || target.isPassword) return false
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+            }
+            val setText = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+            val current = target.text?.toString().orEmpty()
+            val verified = setText && current == value
+            if (!verified) {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val previous = clipboard.primaryClip
+                clipboard.setPrimaryClip(ClipData.newPlainText("SkyTouch input", value))
+                val pasted = target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+                Thread.sleep(120)
+                if (previous != null) clipboard.setPrimaryClip(previous)
+                if (!pasted) return false
+            }
+            if (submit) {
+                target.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+            }
+            return true
+        } finally {
+            target.recycle()
+        }
     }
 
     fun scrollScreen(direction: String): Boolean {
