@@ -6,6 +6,9 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -75,30 +78,58 @@ class FloatingOverlayService : Service() {
     private fun createOverlay() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 10, 12, 10)
-            setBackgroundColor(0xF21B2633.toInt())
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = roundedSurface(0xF21B2633.toInt(), 0xFF344354.toInt(), 22f)
+            elevation = dp(12).toFloat()
         }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        header.addView(TextView(this).apply {
-            text = "SkyTouch Agent"
-            textSize = 16f
-            setTextColor(0xFF55D6BE.toInt())
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(4, 0, 12, 0)
-        }, LinearLayout.LayoutParams(0, 48, 1f))
-        header.addView(Button(this).apply { text = "Move"; contentDescription = "Drag to move SkyTouch"; setOnTouchListener { _, event -> handlePanelDrag(event); true } })
-        header.addView(Button(this).apply { text = "Size"; setOnClickListener { togglePanelSize() } })
-        header.addView(Button(this).apply { text = "Back"; setOnClickListener { runNavigation("back") } })
-        header.addView(Button(this).apply { text = "Home"; setOnClickListener { runNavigation("home") } })
-        header.addView(Button(this).apply { text = "Stop"; setOnClickListener { stopSelf() } })
+        }
+        val brandBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brandBlock.addView(TextView(this).apply {
+            text = "SkyTouch"
+            textSize = 19f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(0xFF65E6CF.toInt())
+        })
+        brandBlock.addView(TextView(this).apply {
+            text = "PERSONAL TASK AGENT"
+            textSize = 9f
+            letterSpacing = 0.16f
+            setTextColor(0xFF8FA4B8.toInt())
+        })
+        header.addView(brandBlock, LinearLayout.LayoutParams(0, dp(46), 1f))
+        header.addView(Button(this).apply {
+            text = "MOVE"
+            contentDescription = "Drag to move SkyTouch"
+            styleAction(this)
+            setOnTouchListener { _, event -> handlePanelDrag(event); true }
+        })
         panel.addView(header)
 
-        val commandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        actionRow.addView(Button(this).apply { text = "Size"; styleAction(this); setOnClickListener { togglePanelSize() } }, weightedButtonParams())
+        actionRow.addView(Button(this).apply { text = "Back"; styleAction(this); setOnClickListener { runNavigation("back") } }, weightedButtonParams())
+        actionRow.addView(Button(this).apply { text = "Home"; styleAction(this); setOnClickListener { runNavigation("home") } }, weightedButtonParams())
+        actionRow.addView(Button(this).apply { text = "Stop"; styleAction(this, danger = true); setOnClickListener { stopSelf() } }, weightedButtonParams())
+        panel.addView(actionRow)
+
+        val commandRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val commandInput = EditText(this).apply {
             hint = "Tell SkyTouch what to do…"
             setSingleLine(true)
             setTextColor(-1)
-            setHintTextColor(0xFFB0BEC5.toInt())
+            setHintTextColor(0xFF8FA4B8.toInt())
+            textSize = 14f
+            setPadding(dp(12), 0, dp(10), 0)
+            background = roundedSurface(0xFF111B27.toInt(), 0xFF344354.toInt(), 14f)
         }
         commandInput.setOnTouchListener { view, event ->
             if (event.action == MotionEvent.ACTION_DOWN) {
@@ -112,7 +143,8 @@ class FloatingOverlayService : Service() {
         }
         commandRow.addView(commandInput, LinearLayout.LayoutParams(0, 52, 1f))
         commandRow.addView(Button(this).apply {
-            text = "Go"
+            text = "GO"
+            styleAction(this, primary = true)
             setOnClickListener {
                 val command = commandInput.text?.toString().orEmpty()
                 commandInput.text?.clear()
@@ -123,7 +155,8 @@ class FloatingOverlayService : Service() {
             }
         })
         commandRow.addView(Button(this).apply {
-            text = "Mic"
+            text = "MIC"
+            styleAction(this)
             setOnClickListener {
                 if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     showStatus("Grant microphone permission in Android settings")
@@ -144,9 +177,10 @@ class FloatingOverlayService : Service() {
         panel.addView(commandRow)
         statusView = TextView(this).apply {
             text = "Ready • جاهز"
-            setTextColor(0xFFB0BEC5.toInt())
+            setTextColor(0xFFB8C7D6.toInt())
             textSize = 12f
-            setPadding(4, 6, 4, 2)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = roundedSurface(0xFF14202D.toInt(), 0xFF293B4D.toInt(), 12f)
         }
         panel.addView(statusView)
 
@@ -154,11 +188,13 @@ class FloatingOverlayService : Service() {
             orientation = LinearLayout.HORIZONTAL
             visibility = android.view.View.GONE
             addView(Button(this@FloatingOverlayService).apply {
-                text = "Install"
+                text = "INSTALL"
+                styleAction(this, primary = true)
                 setOnClickListener { approveInstall() }
             }, LinearLayout.LayoutParams(0, 48, 1f))
             addView(Button(this@FloatingOverlayService).apply {
-                text = "Not now"
+                text = "NOT NOW"
+                styleAction(this)
                 setOnClickListener { clearInstallSuggestion(); showStatus("Installation cancelled") }
             }, LinearLayout.LayoutParams(0, 48, 1f))
         }
@@ -425,6 +461,35 @@ class FloatingOverlayService : Service() {
         runCatching { root?.let { windowManager.updateViewLayout(it, params) } }
         showStatus(if (compactMode) "Compact panel" else "Expanded panel")
     }
+
+
+    private fun roundedSurface(color: Int, strokeColor: Int, radiusDp: Float): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radiusDp.toInt()).toFloat()
+            if (Color.alpha(strokeColor) != 0) setStroke(dp(1), strokeColor)
+        }
+
+    private fun styleAction(button: Button, primary: Boolean = false, danger: Boolean = false) {
+        button.isAllCaps = false
+        button.textSize = 11f
+        button.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        button.setTextColor(if (primary) 0xFF08231F.toInt() else if (danger) 0xFFFFA7A7.toInt() else 0xFFD6E2EC.toInt())
+        button.background = roundedSurface(
+            if (primary) 0xFF65E6CF.toInt() else if (danger) 0xFF442B35.toInt() else 0xFF263646.toInt(),
+            if (primary) 0xFF65E6CF.toInt() else if (danger) 0xFF87515E.toInt() else 0xFF40566B.toInt(),
+            12f
+        )
+        button.minHeight = dp(40)
+        button.minimumHeight = dp(40)
+        button.minWidth = dp(0)
+        button.minimumWidth = dp(0)
+        button.setPadding(dp(10), 0, dp(10), 0)
+        button.stateListAnimator = null
+    }
+
+    private fun weightedButtonParams(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
