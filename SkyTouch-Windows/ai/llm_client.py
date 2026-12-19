@@ -58,10 +58,14 @@ class LlmClient:
         page_token: str | None = None
         async with httpx.AsyncClient(timeout=30) as client:
             while True:
-                params = {"key": key, "pageSize": "100"}
+                params = {"pageSize": "100"}
                 if page_token:
                     params["pageToken"] = page_token
-                response = await client.get(self._gemini_url("models"), params=params)
+                response = await client.get(
+                    self._gemini_url("models"),
+                    params=params,
+                    headers={"x-goog-api-key": key},
+                )
                 if not response.is_success:
                     raise _provider_error(response)
                 payload = response.json()
@@ -95,7 +99,7 @@ class LlmClient:
             if provider == "gemini":
                 response = await client.post(
                     self._gemini_url(f"models/{str(model).removeprefix('models/')}:generateContent"),
-                    params={"key": key},
+                    headers={"x-goog-api-key": key},
                     json={"contents": [{"parts": [{"text": "Reply with exactly: OK"}]}],
                           "generationConfig": {"maxOutputTokens": 8}},
                 )
@@ -124,7 +128,7 @@ class LlmClient:
                     parts.append({"inline_data": {"mime_type": "image/jpeg", "data": image_b64}})
                 response = await client.post(
                     self._gemini_url("models/" + str(model).removeprefix("models/") + ":generateContent"),
-                    params={"key": key},
+                    headers={"x-goog-api-key": key},
                     json={"contents": [{"parts": parts}],
                           "generationConfig": {"responseMimeType": "application/json"}},
                 )
