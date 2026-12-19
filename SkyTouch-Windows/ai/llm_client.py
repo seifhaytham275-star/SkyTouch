@@ -75,7 +75,7 @@ class LlmClient:
         async with httpx.AsyncClient(timeout=30) as client:
             if provider == "gemini":
                 response = await client.post(
-                    self._gemini_url(f"models/{model}:generateContent"),
+                    self._gemini_url(f"models/{str(model).removeprefix('models/')}:generateContent"),
                     params={"key": key},
                     json={"contents": [{"parts": [{"text": "Reply with exactly: OK"}]}],
                           "generationConfig": {"maxOutputTokens": 8}},
