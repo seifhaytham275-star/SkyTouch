@@ -73,7 +73,7 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
 
         val allowed = setOf(
             "back", "home", "recents", "open_app", "suggest_install", "click", "type",
-            "scroll", "download", "create_pdf", "ask_user", "done", "need_screenshot"
+            "scroll", "download", "create_pdf", "ask_user", "done"
         )
         if (action.action !in allowed) return AgentAction("ask_user", message = "Unsupported action: ${action.action}")
         if (action.action == "type" && action.text.orEmpty().length > 2000) {
