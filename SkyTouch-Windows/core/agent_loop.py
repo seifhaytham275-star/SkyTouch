@@ -134,7 +134,17 @@ class AgentLoop:
                 else:
                     result = await asyncio.to_thread(self.io.click, x, y)
             elif action.action == "type":
-                result = await asyncio.to_thread(self.io.type_text, action.text, action.submit)
+                editable = screen["elements"][action.node_id] if action.node_id is not None and 0 <= action.node_id < len(screen["elements"]) else {}
+                if editable.get("bounds"):
+                    bounds = editable["bounds"]
+                    await asyncio.to_thread(self.io.click, (bounds[0] + bounds[2]) // 2, (bounds[1] + bounds[3]) // 2)
+                result = await asyncio.to_thread(
+                    self.io.type_text,
+                    action.text,
+                    action.submit,
+                    editable.get("automation_id", ""),
+                    editable.get("text", ""),
+                )
             elif action.action == "scroll":
                 result = await asyncio.to_thread(self.io.scroll, action.direction)
             elif action.action == "hotkey":
