@@ -20,9 +20,11 @@ class LlmClient {
         .build()
 
     private fun geminiRoot(baseUrl: String): String {
-        val clean = baseUrl.trim().trimEnd('/')
-        return if (clean.endsWith("/v1beta", ignoreCase = true)) clean.dropLast(7).trimEnd('/')
-        else clean
+        var clean = baseUrl.trim().trimEnd('/')
+        while (clean.endsWith("/v1beta", ignoreCase = true)) {
+            clean = clean.dropLast(7).trimEnd('/')
+        }
+        return clean
     }
 
     private fun errorMessage(code: Int, raw: String): String {
@@ -53,17 +55,44 @@ class LlmClient {
     suspend fun listGeminiModels(settings: AgentSettings): List<String> = withContext(Dispatchers.IO) {
         require(settings.apiKey.isNotBlank()) { "Add an API key in Settings first." }
         require(settings.provider == Provider.GEMINI) { "Model discovery is available for Gemini provider." }
-        client.newCall(geminiRequest(settings, "GET", "models?pageSize=1000")).execute().use { response ->
-            val raw = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
-            val models = JSONObject(raw).optJSONArray("models") ?: JSONArray()
-            (0 until models.length()).mapNotNull { index ->
-                val item = models.optJSONObject(index) ?: return@mapNotNull null
-                val methods = item.optJSONArray("supportedGenerationMethods") ?: JSONArray()
-                val supports = (0 until methods.length()).any { methods.optString(it) == "generateContent" }
-                if (!supports) null else item.optString("name").removePrefix("models/").takeIf { it.isNotBlank() }
-            }.distinct().sorted()
-        }
+        val discovered = linkedSetOf<String>()
+        var pageToken: String? = null
+        do {
+            val path = buildString {
+                append("models?pageSize=100")
+                pageToken?.takeIf { it.isNotBlank() }?.let {
+                    append("&pageToken=").append(android.net.Uri.encode(it))
+                }
+            }
+            client.newCall(geminiRequest(settings, "GET", path)).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
+                val root = JSONObject(raw)
+                val models = root.optJSONArray("models") ?: JSONArray()
+                for (index in 0 until models.length()) {
+                    val item = models.optJSONObject(index) ?: continue
+                    val methods = item.optJSONArray("supportedGenerationMethods") ?: JSONArray()
+                    val supports = (0 until methods.length()).any { methods.optString(it) == "generateContent" }
+                    if (supports) {
+                        item.optString("name").removePrefix("models/")
+                            .takeIf { it.isNotBlank() }?.let(discovered::add)
+                    }
+                }
+                pageToken = root.optString("nextPageToken").takeIf { it.isNotBlank() }
+            }
+        } while (pageToken != null)
+        val priority = listOf(
+            "gemini-helium",
+            "gemini-4-hydrogen",
+            "gemini-3.8-flash",
+            "gemini-3.6-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite"
+        )
+        discovered.sortedWith(
+            compareBy<String> { priority.indexOf(it).let { index -> if (index < 0) Int.MAX_VALUE else index } }
+                .thenBy { it }
+        )
     }
 
     suspend fun testConfiguration(settings: AgentSettings): String = withContext(Dispatchers.IO) {
