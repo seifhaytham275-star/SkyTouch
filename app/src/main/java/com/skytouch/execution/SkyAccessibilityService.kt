@@ -30,8 +30,29 @@ class SkyAccessibilityService : AccessibilityService() {
 
     /** IDs are short-lived and valid only for the most recently read screen. */
     fun clickElement(id: Int): Boolean = withNode(id) { node ->
-        if (!node.isClickable) node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        else node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            true
+        } else {
+            // Many apps (including social apps) put the visible text inside a clickable parent.
+            var parent = node.parent
+            var depth = 0
+            var clicked = false
+            while (parent != null && depth < 6 && !clicked) {
+                val next = parent.parent
+                if (parent.isClickable) clicked = parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                parent.recycle()
+                parent = next
+                depth++
+            }
+            parent?.recycle()
+            if (clicked) true else {
+                val rect = android.graphics.Rect()
+                node.getBoundsInScreen(rect)
+                if (rect.width() > 0 && rect.height() > 0) {
+                    GestureExecutor(this).tap(rect.exactCenterX(), rect.exactCenterY())
+                } else false
+            }
+        }
     }
 
     fun typeIntoFocusedField(value: String): Boolean {
@@ -68,16 +89,15 @@ class SkyAccessibilityService : AccessibilityService() {
     }
 
     private fun withNode(id: Int, action: (AccessibilityNodeInfo) -> Boolean): Boolean {
-        if (id !in 0..89) return false
+        if (id !in 0..159) return false
         val root = rootInActiveWindow ?: return false
         return try {
             var index = 0
             fun visit(node: AccessibilityNodeInfo, depth: Int): Boolean? {
-                if (depth > 18) return null
-                val rect = android.graphics.Rect()
-                node.getBoundsInScreen(rect)
+                if (depth > 22) return null
                 val qualifies = (node.text?.isNotBlank() == true && !node.isPassword && !node.isEditable) ||
-                    node.contentDescription?.isNotBlank() == true || node.isClickable || node.isEditable || node.isScrollable
+                    (node.contentDescription?.isNotBlank() == true && !node.isPassword) ||
+                    node.isClickable || node.isEditable || node.isScrollable
                 if (qualifies) {
                     if (index == id) return action(node)
                     index++
