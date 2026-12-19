@@ -78,6 +78,9 @@ class MainActivity : ComponentActivity() {
         var status by remember { mutableStateOf("Ready • جاهز") }
         var availableModels by remember { mutableStateOf(emptyList<String>()) }
         var modelMenuExpanded by remember { mutableStateOf(false) }
+        var freeTierOnly by remember { mutableStateOf(true) }
+        val freeTierModels = setOf("gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+        val selectableModels = if (freeTierOnly) availableModels.filter { it in freeTierModels } else availableModels
         val scope = rememberCoroutineScope()
         fun currentSettings() = AgentSettings(provider, baseUrl, apiKey, model, language, 20, voiceName)
 
@@ -129,15 +132,15 @@ class MainActivity : ComponentActivity() {
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Selected model") },
-                        trailingIcon = { TextButton(onClick = { modelMenuExpanded = true }, enabled = availableModels.isNotEmpty()) { Text("Choose") } },
+                        trailingIcon = { TextButton(onClick = { modelMenuExpanded = true }, enabled = selectableModels.isNotEmpty()) { Text("Choose") } },
                         modifier = Modifier.fillMaxWidth()
                     )
                     DropdownMenu(
-                        expanded = modelMenuExpanded,
+                        expanded = modelMenuExpanded && selectableModels.isNotEmpty(),
                         onDismissRequest = { modelMenuExpanded = false },
                         modifier = Modifier.fillMaxWidth(0.92f)
                     ) {
-                        availableModels.forEach { candidate ->
+                        selectableModels.forEach { candidate ->
                             DropdownMenuItem(
                                 text = { Text(candidate + if (candidate in setOf("gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")) " • Free tier listed" else "") },
                                 onClick = { model = candidate; modelMenuExpanded = false }
@@ -146,6 +149,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = freeTierOnly, onClick = { freeTierOnly = !freeTierOnly }, label = { Text("Free tier only") })
                     OutlinedButton(onClick = {
                         scope.launch {
                             status = "Fetching Gemini models…"
@@ -155,8 +159,10 @@ class MainActivity : ComponentActivity() {
                                         when (it) { "gemini-helium" -> 0; "gemini-4-hydrogen" -> 1; else -> 2 }
                                     }.thenBy { it })
                                     status = "Found ${it.size} models supporting generateContent. Free-tier availability is account and quota dependent."
-                                    modelMenuExpanded = it.isNotEmpty()
-                                    if (model !in it) model = availableModels.firstOrNull() ?: model
+                                    val freeChoices = availableModels.filter { candidate -> candidate in freeTierModels }
+                                    modelMenuExpanded = (if (freeTierOnly) freeChoices else availableModels).isNotEmpty()
+                                    if (freeTierOnly && model !in freeChoices) model = freeChoices.firstOrNull() ?: model
+                                    else if (model !in availableModels) model = availableModels.firstOrNull() ?: model
                                 }
                                 .onFailure { status = it.message ?: "Model discovery failed" }
                         }
