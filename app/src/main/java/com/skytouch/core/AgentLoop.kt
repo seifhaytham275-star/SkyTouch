@@ -90,7 +90,7 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
         }
 
         if (action.action == "done") {
-            val compound = Regex("\\b(and|then|search|find|send|type|write|select)\\b|(?:^|\\s)(و|وبعدين|ثم|ابحث|ابعت|اكتب)(?:\\s|$)", RegexOption.IGNORE_CASE)
+            val compound = Regex("\\b(and|then|after|search|find|send|type|write|select|click|tap|navigate|reply|enter)\\b|(?:^|\\s)(و|وبعدين|ثم|ابحث|ابعت|اكتب|اضغط|ادخل|انتقل)(?:\\s|$)|[,;،]", RegexOption.IGNORE_CASE)
                 .containsMatchIn(goal)
             val onlyOpen = Regex("^\\s*(open|افتح)\\s+[^,;،]+\\s*$", RegexOption.IGNORE_CASE).matches(goal)
             val verifiedSteps = history.count { it.startsWith("result=verified") }
