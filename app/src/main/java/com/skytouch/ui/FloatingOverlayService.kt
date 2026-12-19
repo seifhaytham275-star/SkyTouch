@@ -268,7 +268,7 @@ class FloatingOverlayService : Service() {
                 agent.attach(kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]!!)
                 var finished = false
                 var step = 0
-                val maxSteps = SettingsStore(this@FloatingOverlayService).load().maxSteps.coerceIn(1, 12)
+                val maxSteps = SettingsStore(this@FloatingOverlayService).load().maxSteps.coerceIn(1, 20)
                 while (!finished && step < maxSteps) {
                     step++
                     val access = SkyAccessibilityService.instance
