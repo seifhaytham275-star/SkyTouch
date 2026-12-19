@@ -87,7 +87,8 @@ class LlmClient {
             "gemini-3.8-flash",
             "gemini-3.6-flash",
             "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite"
+            "gemini-3.1-flash-lite",
+            "gemini-2.5-flash-lite"
         )
         discovered.sortedWith(
             compareBy<String> { priority.indexOf(it).let { index -> if (index < 0) Int.MAX_VALUE else index } }
