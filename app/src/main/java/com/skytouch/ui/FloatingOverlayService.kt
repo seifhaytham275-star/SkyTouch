@@ -29,7 +29,7 @@ import com.skytouch.execution.AppLauncher
 import com.skytouch.execution.SkyAccessibilityService
 import com.skytouch.files.PdfCreator
 import com.skytouch.files.SafeDownloader
-import com.skytouch.voice.ElevenLabsVoice
+import com.skytouch.voice.AndroidVoice
 import com.skytouch.voice.VoiceController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +41,8 @@ import kotlinx.coroutines.launch
 class FloatingOverlayService : Service() {
     private var root: LinearLayout? = null
     private var voice: VoiceController? = null
-    private var speech: ElevenLabsVoice? = null
+    private var speech: AndroidVoice? = null
+    private var voiceOutputEnabled = true
     private lateinit var windowManager: WindowManager
     private var statusView: TextView? = null
     private var installRow: LinearLayout? = null
@@ -55,7 +56,7 @@ class FloatingOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        speech = ElevenLabsVoice(this)
+        speech = AndroidVoice(this, SettingsStore(this).load().language)
         startForeground(NOTIFICATION_ID, buildNotification())
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -172,6 +173,16 @@ class FloatingOverlayService : Service() {
                         handleCommand(finalText)
                     }, { error -> showStatus(error) }).also { it.start(SettingsStore(this@FloatingOverlayService).load().language) }
                 }
+            }
+        })
+        commandRow.addView(Button(this).apply {
+            text = "VOICE ON"
+            styleAction(this)
+            setOnClickListener {
+                voiceOutputEnabled = !voiceOutputEnabled
+                text = if (voiceOutputEnabled) "VOICE ON" else "VOICE OFF"
+                if (!voiceOutputEnabled) speech?.stopSpeaking()
+                showStatus(if (voiceOutputEnabled) "Voice output enabled" else "Voice output disabled")
             }
         })
         panel.addView(commandRow)
@@ -374,7 +385,7 @@ class FloatingOverlayService : Service() {
     private fun showInstallSuggestion(appName: String, message: String) {
         statusView?.text = message + "\n" + appName
         installRow?.visibility = android.view.View.VISIBLE
-        serviceScope.launch { runCatching { speech?.speak("The app " + appName + " is not installed. Would you like to install it?") } }
+        if (voiceOutputEnabled) speech?.speak("The app " + appName + " is not installed. Would you like to install it?")
     }
 
     private fun clearInstallSuggestion() {
@@ -510,7 +521,7 @@ class FloatingOverlayService : Service() {
         if (message.startsWith("PDF saved") || message.startsWith("Text entered") ||
             message.startsWith("Download started") || message.startsWith("Task paused") ||
             message.startsWith("App not found") || message.startsWith("Could not complete")) {
-            serviceScope.launch { runCatching { speech?.speak(message) } }
+            if (voiceOutputEnabled) speech?.speak(message)
         }
     }
 
@@ -520,7 +531,7 @@ class FloatingOverlayService : Service() {
         serviceScope.cancel()
         voice?.stop()
         voice = null
-        speech?.stop()
+        speech?.shutdown()
         speech = null
         root?.let { runCatching { windowManager.removeView(it) } }
         root = null
