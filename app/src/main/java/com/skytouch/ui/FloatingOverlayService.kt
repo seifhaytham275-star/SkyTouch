@@ -288,6 +288,7 @@ class FloatingOverlayService : Service() {
                         finished = true
                         continue
                     }
+                    var actionSucceeded = true
                     when (action.action) {
                         "open_app" -> {
                             val app = action.appName.orEmpty()
@@ -296,6 +297,7 @@ class FloatingOverlayService : Service() {
                                 pendingInstallPackage = null
                                 pendingInstallGoal = goal
                                 showInstallSuggestion(app, "This app is not installed. Open its Google Play listing?")
+                                actionSucceeded = false
                                 finished = true
                             } else waitForScreenReady()
                         }
@@ -316,6 +318,7 @@ class FloatingOverlayService : Service() {
                         "click" -> {
                             if (access?.clickElement(action.nodeId ?: -1) != true) {
                                 showStatus("Could not click that screen control")
+                                actionSucceeded = false
                                 finished = true
                             } else waitForScreenReady()
                         }
@@ -323,6 +326,7 @@ class FloatingOverlayService : Service() {
                             val text = action.text.orEmpty()
                             if (access?.typeText(action.nodeId, text, false) != true) {
                                 showStatus("No safe non-password text field is focused")
+                                actionSucceeded = false
                             } else {
                                 showStatus("Text entered. Checking the next step…")
                                 waitForScreenReady()
@@ -331,6 +335,7 @@ class FloatingOverlayService : Service() {
                         "scroll" -> {
                             if (access?.scrollScreen(action.direction ?: "down") != true) {
                                 showStatus("No scrollable area found")
+                                actionSucceeded = false
                                 finished = true
                             } else waitForScreenReady()
                         }
@@ -344,11 +349,21 @@ class FloatingOverlayService : Service() {
                             showStatus("PDF saved to Downloads: $name")
                             finished = true
                         }
+                        "wait" -> {
+                            delay(700)
+                            waitForScreenReady()
+                        }
                         "done", "ask_user" -> {
                             showStatus(action.message.ifBlank { "Task paused for your input." })
                             finished = true
                         }
-                        else -> finished = true
+                        else -> {
+                            actionSucceeded = false
+                            finished = true
+                        }
+                    }
+                    if (actionSucceeded) {
+                        agent.recordExecution(action, "executed", access?.refreshScreen()?.toAgentContext().orEmpty())
                     }
                 }
                 if (step >= maxSteps && !finished) showStatus("Paused at the $maxSteps-step task limit. You can continue with a new instruction.")
