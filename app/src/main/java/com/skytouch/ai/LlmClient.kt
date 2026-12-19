@@ -4,6 +4,7 @@ import com.skytouch.data.AgentSettings
 import com.skytouch.data.Provider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -14,35 +15,102 @@ import java.util.concurrent.TimeUnit
 
 class LlmClient {
     private val client = OkHttpClient.Builder()
-        .callTimeout(35, TimeUnit.SECONDS)
+        .callTimeout(45, TimeUnit.SECONDS)
         .connectTimeout(15, TimeUnit.SECONDS)
         .build()
 
+    private fun geminiRoot(baseUrl: String): String {
+        val clean = baseUrl.trim().trimEnd('/')
+        return if (clean.endsWith("/v1beta", ignoreCase = true)) clean.dropLast(7).trimEnd('/')
+        else clean
+    }
+
+    private fun errorMessage(code: Int, raw: String): String {
+        val parsed = runCatching {
+            val root = JSONObject(raw)
+            val error = root.optJSONObject("error") ?: root
+            val message = error.optString("message").takeIf { it.isNotBlank() }
+            val status = error.optString("status").takeIf { it.isNotBlank() }
+            val reason = error.optJSONArray("details")?.let { details ->
+                (0 until details.length()).mapNotNull { i ->
+                    details.optJSONObject(i)?.optString("reason")?.takeIf(String::isNotBlank)
+                }.distinct().joinToString()
+            }.orEmpty()
+            listOfNotNull(message, status?.let { "status=$it" }, reason.takeIf(String::isNotBlank)?.let { "reason=$it" }).joinToString(" | ")
+        }.getOrNull()
+        return "AI request failed (HTTP $code): " + (parsed?.takeIf { it.isNotBlank() } ?: raw.ifBlank { "The server returned an empty response body." })
+    }
+
+    private fun geminiRequest(settings: AgentSettings, method: String, path: String, body: String? = null): Request {
+        val url = (geminiRoot(settings.baseUrl) + "/v1beta/" + path.trimStart('/'))
+            .toHttpUrl().newBuilder().addQueryParameter("key", settings.apiKey).build()
+        val builder = Request.Builder().url(url).header("Accept", "application/json")
+        if (method == "POST") builder.post((body ?: "{}").toRequestBody("application/json".toMediaType()))
+        else builder.get()
+        return builder.build()
+    }
+
+    suspend fun listGeminiModels(settings: AgentSettings): List<String> = withContext(Dispatchers.IO) {
+        require(settings.apiKey.isNotBlank()) { "Add an API key in Settings first." }
+        require(settings.provider == Provider.GEMINI) { "Model discovery is available for Gemini provider." }
+        client.newCall(geminiRequest(settings, "GET", "models?pageSize=1000")).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
+            val models = JSONObject(raw).optJSONArray("models") ?: JSONArray()
+            (0 until models.length()).mapNotNull { index ->
+                val item = models.optJSONObject(index) ?: return@mapNotNull null
+                val methods = item.optJSONArray("supportedGenerationMethods") ?: JSONArray()
+                val supports = (0 until methods.length()).any { methods.optString(it) == "generateContent" }
+                if (!supports) null else item.optString("name").removePrefix("models/").takeIf { it.isNotBlank() }
+            }.distinct().sorted()
+        }
+    }
+
+    suspend fun testConfiguration(settings: AgentSettings): String = withContext(Dispatchers.IO) {
+        require(settings.apiKey.isNotBlank()) { "Add an API key in Settings first." }
+        if (settings.provider == Provider.GEMINI) {
+            val payload = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts",
+                JSONArray().put(JSONObject().put("text", "Reply with exactly: OK")))))
+                .put("generationConfig", JSONObject().put("maxOutputTokens", 8))
+            client.newCall(geminiRequest(settings, "POST", "models/${settings.model}:generateContent", payload.toString())).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
+                "Connection successful • ${settings.model}"
+            }
+        } else {
+            val url = (settings.baseUrl.trimEnd('/') + "/v1/chat/completions").toHttpUrl()
+            val payload = JSONObject().put("model", settings.model).put("messages",
+                JSONArray().put(JSONObject().put("role", "user").put("content", "Reply with exactly: OK")))
+                .put("max_tokens", 8)
+            val request = Request.Builder().url(url).header("Authorization", "Bearer ${settings.apiKey}")
+                .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
+            client.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
+                "Connection successful • ${settings.model}"
+            }
+        }
+    }
+
     suspend fun complete(settings: AgentSettings, prompt: String): String = withContext(Dispatchers.IO) {
         require(settings.apiKey.isNotBlank()) { "Add an API key in Settings first." }
-        val (url, body) = if (settings.provider == Provider.GEMINI) {
+        val request = if (settings.provider == Provider.GEMINI) {
             val payload = JSONObject()
                 .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
                 .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
-            "${settings.baseUrl.trimEnd('/')}/v1beta/models/${settings.model}:generateContent?key=${settings.apiKey}" to payload.toString()
+            geminiRequest(settings, "POST", "models/${settings.model}:generateContent", payload.toString())
         } else {
             val payload = JSONObject()
                 .put("model", settings.model)
                 .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
                 .put("response_format", JSONObject().put("type", "json_object"))
-            "${settings.baseUrl.trimEnd('/')}/v1/chat/completions" to payload.toString()
+            Request.Builder().url(settings.baseUrl.trimEnd('/') + "/v1/chat/completions")
+                .header("Authorization", "Bearer ${settings.apiKey}")
+                .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
         }
-        val request = Request.Builder()
-            .url(url)
-            .post(body.toRequestBody("application/json".toMediaType()))
-            .header("Content-Type", "application/json")
-            .apply {
-                if (settings.provider == Provider.OPENAI_COMPAT) header("Authorization", "Bearer ${settings.apiKey}")
-            }
-            .build()
         client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
-            if (!response.isSuccessful) error("AI request failed (HTTP ${response.code}): ${raw.take(300)}")
+            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
             val json = JSONObject(raw)
             if (settings.provider == Provider.GEMINI) {
                 json.getJSONArray("candidates").getJSONObject(0)
