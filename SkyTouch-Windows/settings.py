@@ -1,6 +1,7 @@
 import asyncio
 import json
 import tkinter as tk
+import threading
 import webbrowser
 from pathlib import Path
 from tkinter import messagebox, ttk
@@ -84,12 +85,10 @@ class SettingsWindow:
 
         buttons = ttk.Frame(frame)
         buttons.grid(row=6, column=0, columnspan=2, sticky="ew", pady=8)
-        ttk.Button(buttons, text="Fetch / Refresh Models", command=self.refresh_models).pack(
-            side="left", padx=(0, 8)
-        )
-        ttk.Button(buttons, text="Check configuration", command=self.check_configuration).pack(
-            side="left", padx=(0, 8)
-        )
+        self.refresh_button = ttk.Button(buttons, text="Fetch / Refresh Models", command=self.refresh_models)
+        self.refresh_button.pack(side="left", padx=(0, 8))
+        self.check_button = ttk.Button(buttons, text="Check configuration", command=self.check_configuration)
+        self.check_button.pack(side="left", padx=(0, 8))
         ttk.Checkbutton(
             buttons,
             text="Free tier only",
@@ -149,51 +148,75 @@ class SettingsWindow:
                 "No free-tier models were returned for this API key. Turn off Free tier only to view all available models."
             )
 
+    def _set_busy(self, busy: bool, message: str):
+        state = "disabled" if busy else "normal"
+        self.refresh_button.configure(state=state)
+        self.check_button.configure(state=state)
+        self.status.set(message)
+
     def refresh_models(self):
-        try:
-            self.status.set("Fetching models from Google…")
-            self.root.update_idletasks()
-            models = asyncio.run(LlmClient(self._current_config()).list_models())
-            priority = {
-                "gemini-helium": 0,
-                "gemini-4-hydrogen": 1,
-                "gemini-3.8-flash": 2,
-                "gemini-3.6-flash": 3,
-                "gemini-3.5-flash-lite": 4,
-                "gemini-3.1-flash-lite": 5,
-            }
-            self.available_models = sorted(
-                models,
-                key=lambda name: (priority.get(name, len(priority)), name),
-            )
-            free_count = sum(name in FREE_TIER_MODEL_IDS for name in self.available_models)
-            self.apply_model_filter()
-            self.status.set(
-                f"Loaded {len(self.available_models)} live models; {free_count} are listed as free-tier. "
-                "Account access and quota still apply."
-            )
-            if not self.model.get() and self.available_models:
-                choices = (
-                    [name for name in self.available_models if name in FREE_TIER_MODEL_IDS]
-                    if self.free_tier_only.get()
-                    else self.available_models
-                )
-                if choices:
-                    self.model.set(choices[0])
-        except Exception as error:
-            self.status.set(str(error))
-            messagebox.showerror("Model refresh failed", str(error), parent=self.root)
+        if self.provider.get().strip() != "gemini":
+            self.status.set("Choose the Gemini provider before refreshing Gemini models.")
+            return
+        self._set_busy(True, "Fetching models from Google…")
+        config = self._current_config()
+
+        def worker():
+            try:
+                models = asyncio.run(LlmClient(config).list_models())
+                self.root.after(0, lambda: self._finish_model_refresh(models))
+            except Exception as error:
+                message = str(error)
+                self.root.after(0, lambda: self._finish_operation_error("Model refresh failed", message))
+
+        threading.Thread(target=worker, name="SkyTouchModelRefresh", daemon=True).start()
+
+    def _finish_model_refresh(self, models: list[str]):
+        priority = {
+            "gemini-helium": 0,
+            "gemini-4-hydrogen": 1,
+            "gemini-3.8-flash": 2,
+            "gemini-3.6-flash": 3,
+            "gemini-3.5-flash-lite": 4,
+            "gemini-3.1-flash-lite": 5,
+        }
+        self.available_models = sorted(models, key=lambda name: (priority.get(name, len(priority)), name))
+        free_count = sum(name in FREE_TIER_MODEL_IDS for name in self.available_models)
+        self.apply_model_filter()
+        choices = (
+            [name for name in self.available_models if name in FREE_TIER_MODEL_IDS]
+            if self.free_tier_only.get()
+            else self.available_models
+        )
+        if choices and self.model.get() not in choices:
+            self.model.set(choices[0])
+        self._set_busy(
+            False,
+            f"Loaded {len(self.available_models)} live models; {free_count} are listed as free-tier. "
+            "Account access and quota still apply.",
+        )
 
     def check_configuration(self):
-        try:
-            self.status.set("Testing the selected model…")
-            self.root.update_idletasks()
-            result = asyncio.run(LlmClient(self._current_config()).test_configuration())
-            self.status.set(result)
-            messagebox.showinfo("Configuration check", result, parent=self.root)
-        except Exception as error:
-            self.status.set(str(error))
-            messagebox.showerror("Configuration check failed", str(error), parent=self.root)
+        config = self._current_config()
+        self._set_busy(True, "Testing the selected model with a real API request…")
+
+        def worker():
+            try:
+                result = asyncio.run(LlmClient(config).test_configuration())
+                self.root.after(0, lambda: self._finish_configuration_check(result))
+            except Exception as error:
+                message = str(error)
+                self.root.after(0, lambda: self._finish_operation_error("Configuration check failed", message))
+
+        threading.Thread(target=worker, name="SkyTouchConfigurationCheck", daemon=True).start()
+
+    def _finish_configuration_check(self, result: str):
+        self._set_busy(False, result)
+        messagebox.showinfo("Configuration check", result, parent=self.root)
+
+    def _finish_operation_error(self, title: str, message: str):
+        self._set_busy(False, message)
+        messagebox.showerror(title, message, parent=self.root)
 
     def save(self):
         self.config = self._current_config()
