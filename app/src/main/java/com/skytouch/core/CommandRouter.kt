@@ -10,27 +10,34 @@ sealed interface LocalCommand {
 }
 
 object CommandRouter {
-    private val compoundIntent = Regex(
-        """\b(and|then|after|search|find|look for|inside|send|type|write|reply|buy|play|call|click|tap|open|enter)\b|[;,]|\b(?:و|وبعدين|ثم|ابحث|ابعت|ارسل|اكتب|رد|شغل|اتصل|دور)\b""",
-        RegexOption.IGNORE_CASE
+    private val compoundWords = setOf(
+        "and", "then", "after", "search", "find", "look", "send", "type", "write",
+        "reply", "buy", "play", "call", "click", "tap", "enter", "select", "open",
+        "و", "وبعدين", "ثم", "ابحث", "دور", "ابعت", "ارسل", "أرسل", "اكتب",
+        "رد", "شغل", "اتصل", "اضغط", "اختار", "حدد"
     )
+
     private fun normalize(raw: String) = raw.trim().lowercase().replace(Regex("\\s+"), " ")
+
+    private fun hasCompoundIntent(value: String): Boolean {
+        val words = Regex("[\\p{L}\\p{N}]+").findAll(value).map { it.value }.toSet()
+        return words.any { it in compoundWords } || value.any { it in charArrayOf(';', ',', '،') }
+    }
 
     fun route(raw: String): LocalCommand? {
         val s = normalize(raw)
-        if (s.isBlank() || compoundIntent.containsMatchIn(s)) return null
-        return when (s) {
-            "back", "رجوع", "ارجع", "إرجع", "عودة" -> LocalCommand.Back
-            "home", "الرئيسية", "الشاشة الرئيسية" -> LocalCommand.Home
-            "recents", "recent apps", "التطبيقات الاخيرة", "التطبيقات الأخيرة" -> LocalCommand.Recents
-            "stop", "قف", "توقف", "إيقاف" -> LocalCommand.Stop
-            "scroll down", "انزل تحت", "اسحب لأسفل" -> LocalCommand.Scroll("down")
-            "scroll up", "اطلع فوق", "اسحب لأعلى" -> LocalCommand.Scroll("up")
-            else -> {
-                val prefix = listOf("open ", "افتح ").firstOrNull(s::startsWith) ?: return null
-                val name = s.removePrefix(prefix).trim()
-                if (name.isBlank() || name.split(" ").size > 3) null else LocalCommand.OpenApp(name)
-            }
+        if (s.isBlank()) return null
+        when (s) {
+            "back", "رجوع", "ارجع", "إرجع", "عودة" -> return LocalCommand.Back
+            "home", "الرئيسية", "الشاشة الرئيسية" -> return LocalCommand.Home
+            "recents", "recent apps", "التطبيقات الاخيرة", "التطبيقات الأخيرة" -> return LocalCommand.Recents
+            "stop", "قف", "توقف", "إيقاف" -> return LocalCommand.Stop
+            "scroll down", "انزل تحت", "اسحب لأسفل" -> return LocalCommand.Scroll("down")
+            "scroll up", "اطلع فوق", "اسحب لأعلى" -> return LocalCommand.Scroll("up")
         }
+        val prefix = listOf("open ", "افتح ").firstOrNull(s::startsWith) ?: return null
+        val appName = s.removePrefix(prefix).trim()
+        if (appName.isBlank() || hasCompoundIntent(appName)) return null
+        return LocalCommand.OpenApp(appName)
     }
 }
