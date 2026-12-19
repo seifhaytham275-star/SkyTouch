@@ -29,9 +29,9 @@ _ATOMIC = {
 
 _COMPOUND_WORDS = {
     "and", "then", "after", "search", "find", "look", "send", "type", "write",
-    "reply", "buy", "play", "call", "click", "tap", "enter", "select", "open",
+    "reply", "buy", "play", "call", "click", "tap", "enter", "select",
     "و", "وبعدين", "ثم", "ابحث", "دور", "ابعت", "ارسل", "أرسل", "اكتب", "رد",
-    "شغل", "اتصل", "اضغط", "اختار", "حدد", "اكتب",
+    "شغل", "اتصل", "اضغط", "اختار", "حدد",
 }
 _WORD_RE = re.compile(r"[\w\u0600-\u06FF]+", re.UNICODE)
 
@@ -44,7 +44,7 @@ def _has_compound_intent(value: str) -> bool:
 def route(raw: str) -> LocalCommand | None:
     value = " ".join(raw.strip().split())
     normalized = value.casefold()
-    if not normalized or _has_compound_intent(normalized):
+    if not normalized:
         return None
     if normalized in _ATOMIC:
         action, argument = _ATOMIC[normalized]
@@ -52,6 +52,6 @@ def route(raw: str) -> LocalCommand | None:
     match = re.fullmatch(r"(?:open|افتح)\s+(.+)", value, flags=re.IGNORECASE)
     if match:
         app_name = match.group(1).strip()
-        if app_name and len(app_name) <= 80:
+        if app_name and len(app_name) <= 80 and not _has_compound_intent(app_name):
             return LocalCommand("open_app", app_name)
     return None
