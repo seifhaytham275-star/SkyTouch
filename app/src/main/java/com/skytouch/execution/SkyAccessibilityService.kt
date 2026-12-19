@@ -38,9 +38,9 @@ class SkyAccessibilityService : AccessibilityService() {
                 root.recycle()
                 null
             } else {
-                Triple(window, root, (if (window.isFocused) 4 else 0) +
-                    (if (window.isActive) 2 else 0) +
-                    (if (window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) 1 else 0))
+                Triple(window, root, (if (window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) 100 else 0) +
+                    (if (window.isFocused) 4 else 0) +
+                    (if (window.isActive) 2 else 0))
             }
         }
         val selected = candidates.maxByOrNull { it.third }
