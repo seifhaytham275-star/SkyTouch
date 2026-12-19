@@ -312,6 +312,7 @@ class FloatingOverlayService : Service() {
                                 pendingInstallGoal = goal
                                 showInstallSuggestion(app, action.message.ifBlank { "This app is needed for your task. Install it from Google Play?" })
                             }
+                            actionSucceeded = false
                             finished = true
                         }
                         "back", "home", "recents" -> { runNavigation(action.action); delay(350) }
