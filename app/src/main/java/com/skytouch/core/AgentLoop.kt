@@ -7,8 +7,8 @@ import com.skytouch.safety.SafetyGuard
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 
 class AgentLoop(private val store: SettingsStore, private val onStatus: (String) -> Unit) {
     private var job: Job? = null
@@ -29,8 +29,17 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
         val settings = store.load()
         val response = LlmClient().complete(settings, PromptBuilder().build(goal, screen))
         currentCoroutineContext().ensureActive()
-        val cleaned = response.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-        val action = Json { ignoreUnknownKeys = true }.decodeFromString<AgentAction>(cleaned)
+        val jsonStart = response.indexOf('{')
+        val jsonEnd = response.lastIndexOf('}')
+        if (jsonStart < 0 || jsonEnd <= jsonStart) {
+            return AgentAction("ask_user", message = "The AI planner returned an invalid action. Check the model/API settings and try again.")
+        }
+        val action = runCatching {
+            Json { ignoreUnknownKeys = true; isLenient = true }
+                .decodeFromString<AgentAction>(response.substring(jsonStart, jsonEnd + 1))
+        }.getOrElse {
+            return AgentAction("ask_user", message = "Could not read the AI planner response. Try again or check the selected model.")
+        }
         if (SafetyGuard().requiresUserControl(goal, action.needsConfirmation)) {
             return AgentAction("ask_user", message = "This action needs your direct confirmation. I will not submit or change anything.")
         }
@@ -38,7 +47,7 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
             return AgentAction("ask_user", message = "Unsupported action.")
         }
         if (action.action == "type" && action.text.orEmpty().length > 2000) return AgentAction("ask_user", message = "Text is too long.")
-        if (action.action == "click" && (action.nodeId == null || action.nodeId !in 0..89)) return AgentAction("ask_user", message = "Invalid screen target.")
+        if (action.action == "click" && (action.nodeId == null || action.nodeId !in 0..159)) return AgentAction("ask_user", message = "Invalid screen target.")
         return action
     }
 }
