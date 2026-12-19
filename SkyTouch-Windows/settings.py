@@ -75,7 +75,7 @@ class SettingsWindow:
         ttk.Button(
             frame,
             text="Get a Gemini API key",
-            command=lambda: webbrowser.open("https://aistudio.google.com/app/apikey"),
+            command=lambda: webbrowser.open("https://aistudio.google.com/api-keys"),
         ).grid(row=4, column=1, sticky="w", pady=(0, 8))
 
         ttk.Label(frame, text="Model (refresh to load live choices)").grid(
