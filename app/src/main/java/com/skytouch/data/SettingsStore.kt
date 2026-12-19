@@ -21,7 +21,9 @@ class SettingsStore(context: Context) {
         MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
         EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    ).also { securePrefs ->
+        securePrefs.edit().remove("elevenLabsKey").remove("elevenLabsVoiceId").apply()
+    }
     fun load(): AgentSettings = AgentSettings(
         provider = runCatching { Provider.valueOf(prefs.getString("provider", "GEMINI")!!) }.getOrDefault(Provider.GEMINI),
         baseUrl = prefs.getString("baseUrl", "https://generativelanguage.googleapis.com") ?: "https://generativelanguage.googleapis.com",
