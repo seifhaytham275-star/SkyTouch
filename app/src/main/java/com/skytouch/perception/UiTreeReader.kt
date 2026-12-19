@@ -10,20 +10,22 @@ data class UiSnapshot(val elements: List<UiElement>, val stateHash: Int) {
     }
 }
 
-/** Reads only visible UI labels; password fields and editable field contents are never collected. */
+/** Reads visible labels and safe editable hints; never reads password or entered field contents. */
 class UiTreeReader {
     fun read(service: AccessibilityService): UiSnapshot {
         val root = service.rootInActiveWindow ?: return UiSnapshot(emptyList(), 0)
         val output = mutableListOf<UiElement>()
         try {
             fun visit(node: AccessibilityNodeInfo, depth: Int) {
-                if (depth > 18 || output.size >= 90) return
+                if (depth > 22 || output.size >= 160) return
                 val password = node.isPassword
                 val editable = node.isEditable
+                val label = if (!password && !editable) node.text?.toString().orEmpty()
+                    else if (!password && editable) node.hintText?.toString().orEmpty()
+                    else ""
+                val desc = if (!password) node.contentDescription?.toString().orEmpty() else ""
                 val rect = android.graphics.Rect()
                 node.getBoundsInScreen(rect)
-                val label = if (!password && !editable) node.text?.toString().orEmpty() else ""
-                val desc = if (!password) node.contentDescription?.toString().orEmpty() else ""
                 if (label.isNotBlank() || desc.isNotBlank() || node.isClickable || editable || node.isScrollable) {
                     output += UiElement(
                         id = output.size,
@@ -37,6 +39,7 @@ class UiTreeReader {
                     )
                 }
                 for (i in 0 until node.childCount) {
+                    if (output.size >= 160) break
                     val child = node.getChild(i) ?: continue
                     try { visit(child, depth + 1) } finally { child.recycle() }
                 }
