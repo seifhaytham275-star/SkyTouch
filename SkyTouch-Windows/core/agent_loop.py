@@ -27,7 +27,8 @@ class AgentLoop:
 
     @staticmethod
     def _single_open_goal(goal: str) -> bool:
-        return re.fullmatch(r"\s*(?:open|افتح)\s+[^,;،]+\s*", goal, flags=re.IGNORECASE) is not None
+        command = route(goal)
+        return command is not None and command.action == "open_app"
 
     async def _wait_for_window(self, previous_hash: str, timeout: float = 12.0) -> dict:
         deadline = asyncio.get_running_loop().time() + timeout
