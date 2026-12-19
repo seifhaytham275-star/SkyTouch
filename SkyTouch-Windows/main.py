@@ -1,31 +1,78 @@
-import argparse, asyncio, json, threading
+import argparse
+import asyncio
+import json
+import threading
 from pathlib import Path
+
 import keyboard
+
 from core.agent_loop import AgentLoop
+from voice.edge_voice import NeuralVoice
+
 
 def load_config(path: str) -> dict:
-    p=Path(path)
-    if not p.exists(): raise SystemExit("config.json missing. Copy config.example.json to config.json and set your API key.")
-    return json.loads(p.read_text(encoding="utf-8"))
+    config_path = Path(path)
+    if not config_path.exists():
+        raise SystemExit("config.json missing. Copy config.example.json to config.json and set your API key.")
+    return json.loads(config_path.read_text(encoding="utf-8"))
 
-async def run_goal(goal: str, config: dict, abort: asyncio.Event):
-    result=await AgentLoop(config,abort).run(goal)
-    print(json.dumps(result,ensure_ascii=False,indent=2))
+
+async def run_goal(goal: str, config: dict, abort: asyncio.Event, voice: NeuralVoice):
+    voice.stop()
+    result = await AgentLoop(config, abort).run(goal)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    if config.get("voice_enabled", True) and not abort.is_set():
+        await voice.speak(str(result.get("status", "")))
+
 
 def main():
-    parser=argparse.ArgumentParser(description="SkyTouch Windows task agent")
-    parser.add_argument("goal",nargs="?",help="Task to perform")
-    parser.add_argument("--config",default="config.json")
-    args=parser.parse_args(); config=load_config(args.config)
-    abort=asyncio.Event()
-    keyboard.add_hotkey("esc",lambda: abort.set())
-    if args.goal:
-        asyncio.run(run_goal(args.goal,config,abort))
-        return
-    print("SkyTouch-Windows ready. Ctrl+Space to enter a task; Esc aborts.")
-    while True:
-        keyboard.wait("ctrl+space")
-        goal=input("SkyTouch goal> ").strip()
-        if goal: asyncio.run(run_goal(goal,config,abort))
+    parser = argparse.ArgumentParser(description="SkyTouch Windows task agent")
+    parser.add_argument("goal", nargs="?", help="Task to perform")
+    parser.add_argument("--config", default="config.json")
+    args = parser.parse_args()
+    config = load_config(args.config)
+    voice = NeuralVoice(enabled=bool(config.get("voice_enabled", True)))
+    loop = asyncio.new_event_loop()
+    abort = asyncio.Event()
+    loop_thread = threading.Thread(target=loop.run_forever, daemon=True)
+    loop_thread.start()
 
-if __name__=="__main__": main()
+    def stop_current():
+        voice.stop()
+        loop.call_soon_threadsafe(abort.set)
+
+    keyboard.add_hotkey("esc", stop_current)
+
+    def execute(goal: str):
+        voice.stop()
+        abort.clear()
+        future = asyncio.run_coroutine_threadsafe(run_goal(goal, config, abort, voice), loop)
+        try:
+            future.result()
+        except KeyboardInterrupt:
+            stop_current()
+        except Exception as error:
+            print(f"SkyTouch error: {error}")
+
+    try:
+        if args.goal:
+            execute(args.goal)
+            return
+        print("SkyTouch-Windows ready. Ctrl+Space to enter a task; Esc stops the current task or voice.")
+        while True:
+            keyboard.wait("ctrl+space")
+            voice.stop()
+            goal = input("SkyTouch goal> ").strip()
+            if goal:
+                execute(goal)
+    except KeyboardInterrupt:
+        stop_current()
+    finally:
+        voice.shutdown()
+        loop.call_soon_threadsafe(loop.stop)
+        loop_thread.join(timeout=2)
+        loop.close()
+
+
+if __name__ == "__main__":
+    main()
