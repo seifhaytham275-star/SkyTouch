@@ -100,12 +100,25 @@ class FloatingOverlayService : Service() {
             setTextColor(-1)
             setHintTextColor(0xFFB0BEC5.toInt())
         }
+        commandInput.setOnTouchListener { view, event ->
+            if (event.action == MotionEvent.ACTION_DOWN) {
+                setOverlayFocusable(true)
+                view.post { view.requestFocus() }
+            }
+            false
+        }
+        commandInput.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) setOverlayFocusable(false)
+        }
         commandRow.addView(commandInput, LinearLayout.LayoutParams(0, 52, 1f))
         commandRow.addView(Button(this).apply {
             text = "Go"
             setOnClickListener {
                 val command = commandInput.text?.toString().orEmpty()
                 commandInput.text?.clear()
+                commandInput.clearFocus()
+                hideOverlayKeyboard(commandInput)
+                setOverlayFocusable(false)
                 handleCommand(command)
             }
         })
@@ -120,6 +133,9 @@ class FloatingOverlayService : Service() {
                         statusView?.text = partial
                     }, { finalText ->
                         commandInput.setText(finalText)
+                        commandInput.clearFocus()
+                        hideOverlayKeyboard(commandInput)
+                        setOverlayFocusable(false)
                         handleCommand(finalText)
                     }, { error -> showStatus(error) }).also { it.start(SettingsStore(this@FloatingOverlayService).load().language) }
                 }
@@ -153,7 +169,7 @@ class FloatingOverlayService : Service() {
             dp(340),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -193,6 +209,10 @@ class FloatingOverlayService : Service() {
     }
 
     private fun runAgentTask(goal: String) {
+        if (SkyAccessibilityService.instance == null) {
+            showStatus("Enable SkyTouch Accessibility first so I can read and control app screens.")
+            return
+        }
         showStatus("Agent is planning…")
         serviceScope.launch {
             runCatching {
@@ -217,7 +237,7 @@ class FloatingOverlayService : Service() {
                                 pendingInstallGoal = goal
                                 showInstallSuggestion(app, "This app is not installed. Open its Google Play listing?")
                                 finished = true
-                            } else delay(700)
+                            } else waitForScreenReady()
                         }
                         "suggest_install" -> {
                             val app = action.appName.orEmpty()
@@ -237,7 +257,7 @@ class FloatingOverlayService : Service() {
                             if (access?.clickElement(action.nodeId ?: -1) != true) {
                                 showStatus("Could not click that screen control")
                                 finished = true
-                            } else delay(450)
+                            } else waitForScreenReady()
                         }
                         "type" -> {
                             val text = action.text.orEmpty()
@@ -245,14 +265,14 @@ class FloatingOverlayService : Service() {
                                 showStatus("No safe non-password text field is focused")
                             } else {
                                 showStatus("Text entered. Checking the next step…")
-                                delay(500)
+                                waitForScreenReady()
                             }
                         }
                         "scroll" -> {
                             if (access?.scrollScreen(action.direction ?: "down") != true) {
                                 showStatus("No scrollable area found")
                                 finished = true
-                            } else delay(450)
+                            } else waitForScreenReady()
                         }
                         "download" -> {
                             val downloadId = SafeDownloader(this@FloatingOverlayService).enqueue(action.text.orEmpty())
@@ -278,6 +298,41 @@ class FloatingOverlayService : Service() {
                 showStatus(error.message ?: "Could not complete this task")
             }
         }
+    }
+
+    private suspend fun waitForScreenReady() {
+        // Let app transitions and network-backed screens render before taking the next snapshot.
+        delay(900)
+        val access = SkyAccessibilityService.instance ?: return
+        var previousHash = Int.MIN_VALUE
+        var stableReads = 0
+        repeat(10) {
+            val snapshot = access.refreshScreen()
+            if (snapshot.elements.isNotEmpty()) {
+                if (snapshot.stateHash == previousHash) stableReads++ else stableReads = 0
+                if (stableReads >= 2) return
+                previousHash = snapshot.stateHash
+            }
+            delay(350)
+        }
+    }
+
+    private fun setOverlayFocusable(focusable: Boolean) {
+        val params = overlayParams ?: return
+        val desired = if (focusable) {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        } else {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
+        if (desired != params.flags) {
+            params.flags = desired
+            runCatching { root?.let { windowManager.updateViewLayout(it, params) } }
+        }
+    }
+
+    private fun hideOverlayKeyboard(view: android.view.View) {
+        val imm = getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        imm.hideSoftInputFromWindow(view.windowToken, 0)
     }
 
     private fun showInstallSuggestion(appName: String, message: String) {
