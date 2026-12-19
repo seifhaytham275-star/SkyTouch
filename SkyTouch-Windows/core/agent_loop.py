@@ -89,6 +89,12 @@ class AgentLoop:
                 continue
 
             if action.action == "done":
+                compound_goal = bool(re.search(r"\\b(and|then|after|search|find|send|type|write|select|click)\\b|(?:^|\\s)(و|وبعدين|ثم|ابحث|ابعت|اكتب)(?:\\s|$)", goal, re.IGNORECASE))
+                completed_actions = sum(1 for item in history if isinstance(item.get("action"), dict) and item["action"].get("action") not in {"wait", "need_screenshot"})
+                if compound_goal and completed_actions < 2:
+                    history.append({"action": "done_rejected", "result": "compound_goal_requires_more_verified_steps"})
+                    force_vision = True
+                    continue
                 if any(item.get("action") == "open_app" for item in history) and not self._single_open_goal(goal):
                     history.append({"action": "done_rejected", "result": "compound_goal_still_requires_verification"})
                     force_vision = True
