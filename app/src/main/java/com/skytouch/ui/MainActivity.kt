@@ -60,8 +60,6 @@ class MainActivity : ComponentActivity() {
         var apiKey by remember { mutableStateOf(initial.apiKey) }
         var model by remember { mutableStateOf(initial.model) }
         var language by remember { mutableStateOf(initial.language) }
-        var elevenLabsKey by remember { mutableStateOf(initial.elevenLabsKey) }
-        var elevenLabsVoiceId by remember { mutableStateOf(initial.elevenLabsVoiceId) }
         var status by remember { mutableStateOf("Ready • جاهز") }
 
         MaterialTheme(colorScheme = darkColorScheme(
@@ -102,12 +100,11 @@ class MainActivity : ComponentActivity() {
                 OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("API key") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = language, onValueChange = { language = it }, label = { Text("Language: auto / ar-EG / en-US") }, modifier = Modifier.fillMaxWidth())
-                Text("ElevenLabs voice • الصوت", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(value = elevenLabsKey, onValueChange = { elevenLabsKey = it }, label = { Text("ElevenLabs API key") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = elevenLabsVoiceId, onValueChange = { elevenLabsVoiceId = it }, label = { Text("Female voice ID") }, modifier = Modifier.fillMaxWidth())
+                Text("Voice • الصوت", style = MaterialTheme.typography.titleMedium)
+                Text("Uses the voice engine installed on your Android device. No extra voice API key is needed.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                 Button(
                     onClick = {
-                        store.save(AgentSettings(provider, baseUrl, apiKey, model, language, 12, elevenLabsKey, elevenLabsVoiceId))
+                        store.save(AgentSettings(provider, baseUrl, apiKey, model, language, 12))
                         status = "Settings encrypted and saved"
                     },
                     modifier = Modifier.fillMaxWidth()
