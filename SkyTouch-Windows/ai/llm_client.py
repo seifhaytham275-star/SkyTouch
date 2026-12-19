@@ -81,6 +81,7 @@ class LlmClient:
             "gemini-3.6-flash",
             "gemini-3.5-flash-lite",
             "gemini-3.1-flash-lite",
+            "gemini-2.5-flash-lite",
         ]
         return sorted(discovered, key=lambda name: (priority.index(name) if name in priority else len(priority), name))
 
