@@ -14,10 +14,16 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 class LlmClient {
-    private val client = OkHttpClient.Builder()
-        .callTimeout(45, TimeUnit.SECONDS)
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .build()
+    // Shared client preserves HTTP connection pooling across planner steps.
+    private val client = sharedClient
+
+    companion object {
+        private val sharedClient = OkHttpClient.Builder()
+            .callTimeout(30, TimeUnit.SECONDS)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .build()
+    }
 
     private fun geminiRoot(baseUrl: String): String {
         var clean = baseUrl.trim().trimEnd('/')
