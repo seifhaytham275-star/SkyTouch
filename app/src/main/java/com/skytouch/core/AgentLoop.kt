@@ -31,6 +31,18 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
 
     suspend fun plan(goal: String, screen: String = ""): AgentAction {
         currentCoroutineContext().ensureActive()
+
+        // Common Google search commands do not need an LLM planning round-trip.
+        val directSearch = listOf(
+            Regex("^\\s*(?:open\\s+google\\s+and\\s+)?search\\s+(?:for\\s+)?(.+?)\\s*$", RegexOption.IGNORE_CASE),
+            Regex("^\\s*open\\s+google\\s+and\\s+search\\s+for\\s+(.+?)\\s*$", RegexOption.IGNORE_CASE),
+            Regex("^\\s*افتح\\s+جوجل\\s+و(?:ابحث|دور)\\s+(?:عن\\s+)?(.+?)\\s*$", RegexOption.IGNORE_CASE)
+        ).firstNotNullOfOrNull { it.find(goal)?.groupValues?.getOrNull(1)?.trim() }
+        if (!directSearch.isNullOrBlank()) {
+            actionCount += 1
+            history.add("step=$actionCount action=web_search result=local_fast_path")
+            return AgentAction("web_search", text = directSearch, message = "Searching for $directSearch")
+        }
         if (!localFastPathConsumed) {
             val local = CommandRouter.route(goal)
             if (local != null) {
