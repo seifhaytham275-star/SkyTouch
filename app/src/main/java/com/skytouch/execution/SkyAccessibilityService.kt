@@ -2,6 +2,7 @@ package com.skytouch.execution
 
 import android.accessibilityservice.AccessibilityService
 import android.os.Bundle
+import android.graphics.Rect
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -63,6 +64,11 @@ class SkyAccessibilityService : AccessibilityService() {
 
     /** IDs are short-lived and valid only for the most recently read target-app screen. */
     fun clickElement(id: Int): Boolean = withNode(id) { node ->
+        val targetBounds = Rect()
+        node.getBoundsInScreen(targetBounds)
+        if (targetBounds.width() > 0 && targetBounds.height() > 0) {
+            VisibleCursor.show(this, targetBounds.exactCenterX(), targetBounds.exactCenterY(), true)
+        }
         if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             true
         } else {
