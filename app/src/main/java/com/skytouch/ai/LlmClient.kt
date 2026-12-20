@@ -133,9 +133,21 @@ class LlmClient {
     suspend fun complete(settings: AgentSettings, prompt: String): String = withContext(Dispatchers.IO) {
         require(settings.apiKey.isNotBlank()) { "Add an API key in Settings first." }
         val request = if (settings.provider == Provider.GEMINI) {
+            val modelId = settings.model.removePrefix("models/")
+            val thinkingLevel = when (modelId) {
+                "gemini-helium", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite" -> "MINIMAL"
+                "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash" -> "LOW"
+                else -> null
+            }
+            val generationConfig = JSONObject()
+                .put("responseMimeType", "application/json")
+                .put("maxOutputTokens", 256)
+            if (thinkingLevel != null) {
+                generationConfig.put("thinkingConfig", JSONObject().put("thinkingLevel", thinkingLevel))
+            }
             val payload = JSONObject()
                 .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-                .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+                .put("generationConfig", generationConfig)
             geminiRequest(settings, "POST", "models/${settings.model.removePrefix("models/")}:generateContent", payload.toString())
         } else {
             val payload = JSONObject()
