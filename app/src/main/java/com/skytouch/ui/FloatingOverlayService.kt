@@ -279,7 +279,9 @@ class FloatingOverlayService : Service() {
                 while (!finished && step < maxSteps) {
                     step++
                     val access = SkyAccessibilityService.instance
-                    val screen = access?.refreshScreen()?.toAgentContext().orEmpty()
+                    val screen = (if (SkyAccessibilityService.latestSnapshot.elements.isNotEmpty())
+                        SkyAccessibilityService.latestSnapshot else access?.refreshScreen())
+                        ?.toAgentContext().orEmpty()
                     val action = agent.plan(goal, screen)
                     statusView?.text = "Step $step: ${action.message.ifBlank { action.action }}"
                     val needsConfirmation = action.needsConfirmation ||
@@ -335,7 +337,7 @@ class FloatingOverlayService : Service() {
                                 }
                             }
                         }
-                        "back", "home", "recents" -> { runNavigation(action.action); delay(350) }
+                        "back", "home", "recents" -> { runNavigation(action.action); delay(140) }
                         "click" -> {
                             if (access?.clickElement(action.nodeId ?: -1) != true) {
                                 showStatus("Could not click that screen control")
@@ -371,7 +373,7 @@ class FloatingOverlayService : Service() {
                             finished = true
                         }
                         "wait" -> {
-                            delay(700)
+                            delay(180)
                             waitForScreenReady()
                         }
                         "done", "ask_user" -> {
@@ -423,19 +425,10 @@ class FloatingOverlayService : Service() {
         }
 
     private suspend fun waitForScreenReady() {
-        // Short initial settle, then poll quickly. Accessibility events keep the snapshot fresh.
-        delay(250)
-        val access = SkyAccessibilityService.instance ?: return
-        var previousHash = Int.MIN_VALUE
-        var stableReads = 0
-        repeat(8) {
-            val snapshot = access.refreshScreen()
-            if (snapshot.elements.isNotEmpty()) {
-                if (snapshot.stateHash == previousHash) stableReads++ else stableReads = 0
-                if (stableReads >= 1) return
-                previousHash = snapshot.stateHash
-            }
-            delay(120)
+        // Accessibility events update the cached tree asynchronously. Avoid repeated full traversals.
+        delay(140)
+        if (SkyAccessibilityService.latestSnapshot.elements.isEmpty()) {
+            SkyAccessibilityService.instance?.refreshScreen()
         }
     }
 
