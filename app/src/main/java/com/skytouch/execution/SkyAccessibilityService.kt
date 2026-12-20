@@ -2,6 +2,8 @@ package com.skytouch.execution
 
 import android.accessibilityservice.AccessibilityService
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.graphics.Rect
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -13,9 +15,13 @@ import com.skytouch.perception.UiSnapshot
 
 class SkyAccessibilityService : AccessibilityService() {
     private val reader = UiTreeReader()
+    private val snapshotHandler = Handler(Looper.getMainLooper())
+    private val snapshotRunnable = Runnable { latestSnapshot = reader.read(this) }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        latestSnapshot = reader.read(this)
+        // Coalesce bursts instead of rebuilding the full UI tree for every event.
+        snapshotHandler.removeCallbacks(snapshotRunnable)
+        snapshotHandler.postDelayed(snapshotRunnable, 90)
     }
 
     override fun onInterrupt() = Unit
@@ -23,10 +29,12 @@ class SkyAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        snapshotHandler.removeCallbacks(snapshotRunnable)
         latestSnapshot = reader.read(this)
     }
 
     override fun onDestroy() {
+        snapshotHandler.removeCallbacks(snapshotRunnable)
         if (instance === this) instance = null
         super.onDestroy()
     }
@@ -105,7 +113,6 @@ class SkyAccessibilityService : AccessibilityService() {
             }
             if (!focused) return false
         }
-        Thread.sleep(250)
         val root = targetRootForAutomation() ?: return false
         var focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         root.recycle()
