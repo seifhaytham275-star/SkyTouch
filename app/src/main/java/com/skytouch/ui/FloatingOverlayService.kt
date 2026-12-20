@@ -384,7 +384,9 @@ class FloatingOverlayService : Service() {
                         }
                     }
                     if (actionSucceeded) {
-                        agent.recordExecution(action, "executed", access?.refreshScreen()?.toAgentContext().orEmpty())
+                        // Reuse the latest accessibility snapshot; the next loop reads the screen once.
+                        agent.recordExecution(action, "executed",
+                            SkyAccessibilityService.latestSnapshot.toAgentContext())
                     }
                 }
                 if (step >= maxSteps && !finished) showStatus("Paused at the $maxSteps-step task limit. You can continue with a new instruction.")
@@ -421,19 +423,19 @@ class FloatingOverlayService : Service() {
         }
 
     private suspend fun waitForScreenReady() {
-        // Let app transitions and network-backed screens render before taking the next snapshot.
-        delay(900)
+        // Short initial settle, then poll quickly. Accessibility events keep the snapshot fresh.
+        delay(250)
         val access = SkyAccessibilityService.instance ?: return
         var previousHash = Int.MIN_VALUE
         var stableReads = 0
-        repeat(10) {
+        repeat(8) {
             val snapshot = access.refreshScreen()
             if (snapshot.elements.isNotEmpty()) {
                 if (snapshot.stateHash == previousHash) stableReads++ else stableReads = 0
-                if (stableReads >= 2) return
+                if (stableReads >= 1) return
                 previousHash = snapshot.stateHash
             }
-            delay(350)
+            delay(120)
         }
     }
 
