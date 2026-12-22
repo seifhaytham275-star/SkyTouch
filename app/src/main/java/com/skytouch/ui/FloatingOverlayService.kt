@@ -383,6 +383,28 @@ class FloatingOverlayService : Service() {
                                 waitForScreenReady()
                             }
                         }
+                        "tap" -> {
+                            val metrics = resources.displayMetrics
+                            val x = action.x ?: -1
+                            val y = action.y ?: -1
+                            val valid = x in 0 until metrics.widthPixels && y in 0 until metrics.heightPixels
+                            if (!SettingsStore(this@FloatingOverlayService).load().gamingMode || !valid || access?.let { com.skytouch.execution.GestureExecutor(it).tap(x.toFloat(), y.toFloat()) } != true) {
+                                showStatus("Gaming tap rejected. Enable Gaming Mode and use coordinates grounded in the visible screen.")
+                                actionSucceeded = false
+                                finished = true
+                            } else waitForScreenReady()
+                        }
+                        "swipe" -> {
+                            val metrics = resources.displayMetrics
+                            val x = action.x ?: -1; val y = action.y ?: -1
+                            val endX = action.endX ?: -1; val endY = action.endY ?: -1
+                            val valid = x in 0 until metrics.widthPixels && endX in 0 until metrics.widthPixels && y in 0 until metrics.heightPixels && endY in 0 until metrics.heightPixels
+                            if (!SettingsStore(this@FloatingOverlayService).load().gamingMode || !valid || access?.let { com.skytouch.execution.GestureExecutor(it).swipe(x.toFloat(), y.toFloat(), endX.toFloat(), endY.toFloat()) } != true) {
+                                showStatus("Gaming swipe rejected. Enable Gaming Mode and use coordinates grounded in the visible screen.")
+                                actionSucceeded = false
+                                finished = true
+                            } else waitForScreenReady()
+                        }
                         "scroll" -> {
                             if (access?.scrollScreen(action.direction ?: "down") != true) {
                                 showStatus("No scrollable area found")
@@ -404,7 +426,12 @@ class FloatingOverlayService : Service() {
                             delay(180)
                             waitForScreenReady()
                         }
-                        "done", "ask_user" -> {
+                        "done" -> {
+                            SettingsStore(this@FloatingOverlayService).rememberCompletedTask(goal)
+                            showStatus(action.message.ifBlank { "Task completed and saved to memory." })
+                            finished = true
+                        }
+                        "ask_user" -> {
                             showStatus(action.message.ifBlank { "Task paused for your input." })
                             finished = true
                         }
