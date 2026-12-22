@@ -67,11 +67,14 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
         val taskContext = buildString {
             appendLine("ORIGINAL GOAL: $goal")
             appendLine("STEP: $actionCount")
+            appendLine("PERSISTENT TASK MEMORY:")
+            appendLine(store.taskMemory().ifBlank { "No saved task history." })
+            appendLine("GAMING MODE: ${if (settings.gamingMode) "ON" else "OFF"}")
             appendLine("COMPLETED ACTION HISTORY:")
             history.forEach { appendLine(it) }
             appendLine("Return exactly one next action. Do not repeat completed steps.")
         }
-        val response = LlmClient().complete(settings, PromptBuilder().build(taskContext, screen))
+        val response = LlmClient().complete(settings, PromptBuilder().build(taskContext, screen, settings.gamingMode))
         currentCoroutineContext().ensureActive()
         val jsonStart = response.indexOf('{')
         val jsonEnd = response.lastIndexOf('}')
@@ -87,7 +90,7 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
 
         val allowed = setOf(
             "back", "home", "recents", "open_app", "suggest_install", "web_search", "click", "type",
-            "scroll", "download", "create_pdf", "wait", "ask_user", "done"
+            "scroll", "tap", "swipe", "download", "create_pdf", "wait", "ask_user", "done"
         )
         if (action.action !in allowed) return AgentAction("ask_user", message = "Unsupported action: ${action.action}")
         if (action.action == "type" && action.text.orEmpty().length > 2000) {
@@ -96,6 +99,9 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
         if (action.action == "web_search" && action.text.orEmpty().isBlank()) {
             return AgentAction("ask_user", message = "I need a search query before I can search the web.")
         }
+        if (action.action == "tap" && (action.x == null || action.y == null || action.x !in 0..10000 || action.y !in 0..10000)) return AgentAction("ask_user", message = "Invalid tap coordinates.")
+        if (action.action == "swipe" && (listOf(action.x, action.y, action.endX, action.endY).any { it == null || it !in 0..10000 })) return AgentAction("ask_user", message = "Invalid swipe coordinates.")
+        if (!settings.gamingMode && action.action in setOf("tap", "swipe")) return AgentAction("ask_user", message = "Enable Gaming Mode before using coordinate gestures.")
         if (action.action == "click" && (action.nodeId == null || action.nodeId !in 0..159)) {
             return AgentAction("ask_user", message = "Invalid screen target.")
         }
