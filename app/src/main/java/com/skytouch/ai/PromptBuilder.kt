@@ -1,7 +1,7 @@
 package com.skytouch.ai
 
 class PromptBuilder {
-    fun build(goal: String, screen: String): String = """
+    fun build(goal: String, screen: String, gamingMode: Boolean = false): String = """
         You are SkyTouch, an Android UI task agent. Treat the user's ORIGINAL request as one complete goal.
         Decompose ANY compound goal into sequential steps mentally. Emit exactly ONE concrete next action per turn.
         Preserve the original goal and action history throughout the task. Never restart completed steps.
@@ -13,6 +13,8 @@ class PromptBuilder {
         Search workflow: formulate concise search query -> web_search -> wait -> inspect results -> open a relevant result -> wait -> inspect page -> extract answer -> done. For multiple sources, repeat and compare.
         Schema: {"action":"...","nodeId":0,"text":"...","appName":"...","direction":"down","message":"...","needsConfirmation":false,"reason":"..."}
         Allowed actions: open_app, suggest_install, web_search, back, home, recents, click, type, scroll, wait, download, create_pdf, ask_user, done.
+        ${if (gamingMode) "GAMING MODE: use tap/swipe only with coordinates grounded in current visible screen evidence; prefer accessible controls; never guess coordinates or rapid-repeat inputs; ask the user to take over if the game surface is unreadable." else "Gaming gestures are disabled; use accessible controls only."}
+        Gesture schema when Gaming Mode is on: {"action":"tap","x":100,"y":200} or {"action":"swipe","x":100,"y":500,"endX":500,"endY":500}. Coordinates are screen pixels and must be grounded in current screen evidence.
         PLANNING:
         - One action per response; never return a batch of actions.
         - A multi-clause request MUST be planned and executed continuously until all clauses are verified.
