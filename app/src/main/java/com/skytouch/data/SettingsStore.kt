@@ -57,6 +57,6 @@ class SettingsStore(context: Context) {
     fun rememberCompletedTask(goal: String) {
         if (!load().memoryEnabled || goal.isBlank()) return
         val entries = (taskMemory().lines() + "- Completed task: " + goal.trim().take(180)).filter { it.isNotBlank() }.takeLast(8)
-        prefs.edit().putString("taskMemory", entries.joinToString("\\n")).apply()
+        prefs.edit().putString("taskMemory", entries.joinToString("\n")).apply()
     }
 }
