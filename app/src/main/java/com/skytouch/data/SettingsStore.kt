@@ -13,7 +13,9 @@ data class AgentSettings(
     val model: String = "gemini-4-hydrogen",
     val language: String = "auto",
     val maxSteps: Int = 20,
-    val voiceName: String = ""
+    val voiceName: String = "",
+    val gamingMode: Boolean = false,
+    val memoryEnabled: Boolean = true
 )
 
 class SettingsStore(context: Context) {
@@ -32,7 +34,9 @@ class SettingsStore(context: Context) {
         model = prefs.getString("model", "gemini-4-hydrogen") ?: "gemini-4-hydrogen",
         language = prefs.getString("language", "auto") ?: "auto",
         maxSteps = prefs.getInt("maxSteps", 20).coerceIn(1, 20),
-        voiceName = prefs.getString("voiceName", "") ?: ""
+        voiceName = prefs.getString("voiceName", "") ?: "",
+        gamingMode = prefs.getBoolean("gamingMode", false),
+        memoryEnabled = prefs.getBoolean("memoryEnabled", true)
     )
     fun save(settings: AgentSettings) {
         prefs.edit()
@@ -43,6 +47,16 @@ class SettingsStore(context: Context) {
             .putString("language", settings.language)
             .putInt("maxSteps", settings.maxSteps.coerceIn(1, 20))
             .putString("voiceName", settings.voiceName)
+            .putBoolean("gamingMode", settings.gamingMode)
+            .putBoolean("memoryEnabled", settings.memoryEnabled)
             .apply()
+    }
+
+    fun taskMemory(): String = if (load().memoryEnabled) prefs.getString("taskMemory", "") ?: "" else ""
+
+    fun rememberCompletedTask(goal: String) {
+        if (!load().memoryEnabled || goal.isBlank()) return
+        val entries = (taskMemory().lines() + "- Completed task: " + goal.trim().take(180)).filter { it.isNotBlank() }.takeLast(8)
+        prefs.edit().putString("taskMemory", entries.joinToString("\\n")).apply()
     }
 }
