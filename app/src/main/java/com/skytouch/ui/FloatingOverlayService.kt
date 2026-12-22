@@ -286,7 +286,9 @@ class FloatingOverlayService : Service() {
                 agent.attach(kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]!!)
                 var finished = false
                 var step = 0
-                val maxSteps = SettingsStore(this@FloatingOverlayService).load().maxSteps.coerceIn(1, 20)
+                val maxSteps = SettingsStore(this@FloatingOverlayService).load().maxSteps.coerceIn(1, 12)
+                // A repeated planner action on an unchanged screen is almost always a stuck loop.
+                val executedOnScreen = mutableSetOf<String>()
                 while (!finished && step < maxSteps) {
                     step++
                     val access = SkyAccessibilityService.instance
@@ -295,6 +297,21 @@ class FloatingOverlayService : Service() {
                         ?.toAgentContext().orEmpty()
                     val action = agent.plan(goal, screen)
                     statusView?.text = "Step $step: ${action.message.ifBlank { action.action }}"
+                    if (action.action !in setOf("wait", "done", "ask_user")) {
+                        val actionKey = listOf(
+                            action.action,
+                            action.nodeId?.toString().orEmpty(),
+                            action.appName.orEmpty(),
+                            action.text.orEmpty(),
+                            action.direction.orEmpty(),
+                            screen
+                        ).joinToString("|")
+                        if (!executedOnScreen.add(actionKey)) {
+                            showStatus("Stopped safely: the same action was requested again on an unchanged screen. Give SkyTouch a clearer next instruction.")
+                            finished = true
+                            continue
+                        }
+                    }
                     val needsConfirmation = action.needsConfirmation ||
                         SafetyGuard().requiresUserControl(action.action + " " + action.reason)
                     if (needsConfirmation && !confirmIrreversibleAction(action)) {
