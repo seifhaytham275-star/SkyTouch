@@ -32,6 +32,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -68,6 +70,7 @@ class MainActivity : ComponentActivity() {
         var provider by remember { mutableStateOf(initial.provider) }
         var baseUrl by remember { mutableStateOf(initial.baseUrl) }
         var apiKey by remember { mutableStateOf(initial.apiKey) }
+        var showApiKey by remember { mutableStateOf(false) }
         var model by remember { mutableStateOf(initial.model) }
         var language by remember { mutableStateOf(initial.language) }
         var voiceName by remember { mutableStateOf(initial.voiceName) }
@@ -120,7 +123,18 @@ class MainActivity : ComponentActivity() {
                     FilterChip(selected = provider == Provider.OPENAI_COMPAT, onClick = { provider = Provider.OPENAI_COMPAT }, label = { Text("OpenAI compatible") })
                 }
                 OutlinedTextField(value = baseUrl, onValueChange = { baseUrl = it }, label = { Text("Base URL") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("Gemini API key") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = apiKey,
+                    onValueChange = { apiKey = it },
+                    label = { Text("Gemini API key") },
+                    visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        TextButton(onClick = { showApiKey = !showApiKey }) {
+                            Text(if (showApiKey) "Hide" else "Show")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
                 if (provider == Provider.GEMINI) {
                     TextButton(onClick = {
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/api-keys")))
