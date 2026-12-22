@@ -122,7 +122,7 @@ class FloatingOverlayService : Service() {
         actionRow.addView(Button(this).apply { text = "Size"; styleAction(this); setOnClickListener { togglePanelSize() } }, weightedButtonParams())
         actionRow.addView(Button(this).apply { text = "Back"; styleAction(this); setOnClickListener { runNavigation("back") } }, weightedButtonParams())
         actionRow.addView(Button(this).apply { text = "Home"; styleAction(this); setOnClickListener { runNavigation("home") } }, weightedButtonParams())
-        actionRow.addView(Button(this).apply { text = "Stop"; styleAction(this, danger = true); setOnClickListener { stopSelf() } }, weightedButtonParams())
+        actionRow.addView(Button(this).apply { text = "Cancel task"; styleAction(this, danger = true); setOnClickListener { cancelCurrentTask() } }, weightedButtonParams())
         panel.addView(actionRow)
 
         val commandRow = LinearLayout(this).apply {
@@ -236,6 +236,17 @@ class FloatingOverlayService : Service() {
         root = panel
     }
 
+    private fun cancelCurrentTask() {
+        val agent = activeAgent
+        if (agent == null) {
+            showStatus("No active task to cancel. SkyTouch is still ready.")
+            return
+        }
+        activeAgent = null
+        agent.stop()
+        showStatus("Task cancelled. Floating controls remain active.")
+    }
+
     private fun handleCommand(raw: String) {
         if (raw.isBlank()) return
         when (val command = CommandRouter.route(raw)) {
@@ -253,7 +264,7 @@ class FloatingOverlayService : Service() {
             LocalCommand.Back -> runNavigation("back")
             LocalCommand.Home -> runNavigation("home")
             LocalCommand.Recents -> runNavigation("recents")
-            LocalCommand.Stop -> { showStatus("Stopped"); stopSelf() }
+            LocalCommand.Stop -> cancelCurrentTask()
             is LocalCommand.Scroll -> {
                 val ok = SkyAccessibilityService.instance?.scrollScreen(command.direction) == true
                 showStatus(if (ok) "Scrolled" else "Enable Accessibility and open a scrollable screen")
@@ -395,7 +406,11 @@ class FloatingOverlayService : Service() {
                 activeAgent = null
             }.onFailure { error ->
                 activeAgent = null
-                showStatus(error.message ?: "Could not complete this task")
+                if (error is kotlinx.coroutines.CancellationException) {
+                    showStatus("Task cancelled. Floating controls remain active.")
+                } else {
+                    showStatus(error.message ?: "Could not complete this task")
+                }
             }
         }
     }
