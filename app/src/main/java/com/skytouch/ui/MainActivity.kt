@@ -74,6 +74,8 @@ class MainActivity : ComponentActivity() {
         var model by remember { mutableStateOf(initial.model) }
         var language by remember { mutableStateOf(initial.language) }
         var voiceName by remember { mutableStateOf(initial.voiceName) }
+        var gamingMode by remember { mutableStateOf(initial.gamingMode) }
+        var memoryEnabled by remember { mutableStateOf(initial.memoryEnabled) }
         var installedVoices by remember { mutableStateOf(emptyList<String>()) }
         var showVoicePicker by remember { mutableStateOf(false) }
         val previewVoice = remember { AndroidVoice(this@MainActivity, initial.language, initial.voiceName) }
@@ -85,7 +87,7 @@ class MainActivity : ComponentActivity() {
         val freeTierModels = setOf("gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
         val selectableModels = if (freeTierOnly) availableModels.filter { it in freeTierModels } else availableModels
         val scope = rememberCoroutineScope()
-        fun currentSettings() = AgentSettings(provider, baseUrl, apiKey, model, language, 20, voiceName)
+        fun currentSettings() = AgentSettings(provider, baseUrl, apiKey, model, language, 20, voiceName, gamingMode, memoryEnabled)
 
         MaterialTheme(colorScheme = darkColorScheme(
             primary = Color(0xFF55D6BE),
@@ -122,6 +124,12 @@ class MainActivity : ComponentActivity() {
                     FilterChip(selected = provider == Provider.GEMINI, onClick = { provider = Provider.GEMINI }, label = { Text("Gemini") })
                     FilterChip(selected = provider == Provider.OPENAI_COMPAT, onClick = { provider = Provider.OPENAI_COMPAT }, label = { Text("OpenAI compatible") })
                 }
+                Text("Agent modes • أوضاع الوكيل", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = gamingMode, onClick = { gamingMode = !gamingMode }, label = { Text(if (gamingMode) "Gaming Mode ON" else "Gaming Mode OFF") })
+                    FilterChip(selected = memoryEnabled, onClick = { memoryEnabled = !memoryEnabled }, label = { Text(if (memoryEnabled) "Task Memory ON" else "Task Memory OFF") })
+                }
+                Text("Gaming gestures require visible screen evidence. Task Memory stores up to eight completed task goals locally.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(value = baseUrl, onValueChange = { baseUrl = it }, label = { Text("Base URL") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     value = apiKey,
