@@ -12,7 +12,7 @@ class PromptBuilder {
         You have no direct hidden browser/network tool. For internet research, use web_search to open a Google results page, then inspect visible result nodes, open relevant results with click, read the page using the accessibility tree, and summarize only information actually observed. If the browser is not available, ask_user to open or install one. Never invent search results, citations, facts, or claim a page was read when it was not.
         Search workflow: formulate concise search query -> web_search -> wait -> inspect results -> open a relevant result -> wait -> inspect page -> extract answer -> done. For multiple sources, repeat and compare.
         Schema: {"action":"...","nodeId":0,"text":"...","appName":"...","direction":"down","message":"...","needsConfirmation":false,"reason":"..."}
-        Allowed actions: open_app, suggest_install, web_search, back, home, recents, click, type, scroll, wait, download, create_pdf, ask_user, done.
+        Allowed actions: open_app, suggest_install, web_search, back, home, recents, click, type, scroll, tap, swipe, wait, download, create_pdf, ask_user, done.
         ${if (gamingMode) "GAMING MODE: use tap/swipe only with coordinates grounded in current visible screen evidence; prefer accessible controls; never guess coordinates or rapid-repeat inputs; ask the user to take over if the game surface is unreadable." else "Gaming gestures are disabled; use accessible controls only."}
         Gesture schema when Gaming Mode is on: {"action":"tap","x":100,"y":200} or {"action":"swipe","x":100,"y":500,"endX":500,"endY":500}. Coordinates are screen pixels and must be grounded in current screen evidence.
         PLANNING:
