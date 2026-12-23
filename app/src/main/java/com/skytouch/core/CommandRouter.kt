@@ -7,6 +7,8 @@ sealed interface LocalCommand {
     data object Recents : LocalCommand
     data class Scroll(val direction: String) : LocalCommand
     data object Stop : LocalCommand
+    data object HideOverlay : LocalCommand
+    data object ShowOverlay : LocalCommand
 }
 
 object CommandRouter {
@@ -34,7 +36,9 @@ object CommandRouter {
             "back", "رجوع", "ارجع", "إرجع", "عودة" -> return LocalCommand.Back
             "home", "الرئيسية", "الشاشة الرئيسية" -> return LocalCommand.Home
             "recents", "recent apps", "التطبيقات الاخيرة", "التطبيقات الأخيرة" -> return LocalCommand.Recents
-            "stop", "قف", "توقف", "إيقاف" -> return LocalCommand.Stop
+            "stop", "قف", "توقف", "إيقاف", "cancel task", "cancel the task", "الغاء المهمة", "إلغاء المهمة", "الغى المهمة", "الغي المهمة" -> return LocalCommand.Stop
+            "close yourself", "hide yourself", "close skydive", "hide skydive", "اقفل نفسك", "اخفي الشريط", "اقفل الشريط" -> return LocalCommand.HideOverlay
+            "open skydive", "show skydive", "افتح سكاي دايف", "افتح سكاي دايف" -> return LocalCommand.ShowOverlay
             "scroll down", "انزل تحت", "اسحب لأسفل" -> return LocalCommand.Scroll("down")
             "scroll up", "اطلع فوق", "اسحب لأعلى" -> return LocalCommand.Scroll("up")
         }
