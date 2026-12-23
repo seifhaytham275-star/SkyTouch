@@ -83,7 +83,6 @@ class MainActivity : ComponentActivity() {
         var status by remember { mutableStateOf("Ready • جاهز") }
         var availableModels by remember { mutableStateOf(emptyList<String>()) }
         var modelMenuExpanded by remember { mutableStateOf(false) }
-        var freeTierOnly by remember { mutableStateOf(true) }
         val selectableModels = availableModels
         val scope = rememberCoroutineScope()
         fun currentSettings() = AgentSettings(provider, baseUrl, apiKey, model, language, 20, voiceName, gamingMode, memoryEnabled)
@@ -175,9 +174,7 @@ class MainActivity : ComponentActivity() {
                             status = "Fetching Gemini models…"
                             runCatching { LlmClient().listGeminiModels(currentSettings()) }
                                 .onSuccess {
-                                    availableModels = it.sortedWith(compareBy<String> {
-                                        when (it) { "gemini-helium" -> 0; "gemini-4-hydrogen" -> 1; else -> 2 }
-                                    }.thenBy { it })
+                                    availableModels = it
                                     status = "Found ${it.size} working Flash models for this API key. Availability and quotas depend on your account."
                                     val flashChoices = availableModels.filter { candidate -> candidate.contains("flash", ignoreCase = true) && !candidate.contains("image", ignoreCase = true) && !candidate.contains("tts", ignoreCase = true) }
                                     modelMenuExpanded = flashChoices.isNotEmpty()
