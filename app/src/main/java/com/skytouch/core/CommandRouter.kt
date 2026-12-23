@@ -11,6 +11,8 @@ sealed interface LocalCommand {
     data object ShowOverlay : LocalCommand
     data class Search(val query: String) : LocalCommand
     data object ContinueTask : LocalCommand
+    data object ClearMemory : LocalCommand
+    data object TaskStatus : LocalCommand
 }
 
 object CommandRouter {
@@ -44,6 +46,8 @@ object CommandRouter {
             "scroll down", "انزل تحت", "اسحب لأسفل" -> return LocalCommand.Scroll("down")
             "scroll up", "اطلع فوق", "اسحب لأعلى" -> return LocalCommand.Scroll("up")
             "continue", "continue task", "resume", "كمل", "كمل المهمة", "استكمل" -> return LocalCommand.ContinueTask
+            "forget memory", "clear memory", "امسح الذاكرة", "امسح الميموري" -> return LocalCommand.ClearMemory
+            "task status", "status", "حالة المهمة", "حالة التاسك" -> return LocalCommand.TaskStatus
         }
         val searchPrefix = listOf("search for ", "search ", "ابحث عن ", "دور على ").firstOrNull(s::startsWith)
         if (searchPrefix != null) return s.removePrefix(searchPrefix).trim().takeIf { it.isNotBlank() }?.let(LocalCommand::Search)
