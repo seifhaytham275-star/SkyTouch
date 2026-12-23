@@ -250,6 +250,10 @@ class FloatingOverlayService : Service() {
         root = panel
     }
 
+    private fun onTaskStep(step: Int, total: Int, label: String) {
+        statusView?.text = "STEP $step/$total • $label"
+    }
+
     private fun updateAudioLevel(level: Float) {
         waveformView?.setAudioLevel(level)
     }
@@ -350,11 +354,23 @@ class FloatingOverlayService : Service() {
                 val ok = SkyAccessibilityService.instance?.scrollScreen(command.direction) == true
                 showStatus(if (ok) "Scrolled" else "Enable Accessibility and open a scrollable screen")
             }
+            is LocalCommand.Search -> runAgentTask("Search for " + command.query)
+            LocalCommand.ContinueTask -> {
+                val saved = SettingsStore(this).activeTask()
+                if (saved.isBlank()) showStatus("No paused task to continue.")
+                else runAgentTask(saved)
+            }
+            LocalCommand.ClearMemory -> {
+                SettingsStore(this).clearUserMemory()
+                showStatus("Saved preferences and task history cleared.")
+            }
+            LocalCommand.TaskStatus -> showStatus(if (activeAgent == null) "No task is running." else "Task is running. Check the current step above.")
             null -> runAgentTask(raw)
         }
     }
 
     private fun runAgentTask(goal: String) {
+        SettingsStore(this).saveActiveTask(goal)
         if (SkyAccessibilityService.instance == null) {
             showStatus("Enable SkyDive Accessibility first so I can read and control app screens.")
             return
@@ -378,7 +394,8 @@ class FloatingOverlayService : Service() {
                         SkyAccessibilityService.latestSnapshot else access?.refreshScreen())
                         ?.toAgentContext().orEmpty()
                     val action = agent.plan(goal, screen)
-                    statusView?.text = "Step $step: ${action.message.ifBlank { action.action }}"
+                    statusView?.text = "STEP $step/$maxSteps • ${action.message.ifBlank { action.action }}"
+                    onTaskStep(step, maxSteps, action.message.ifBlank { action.action })
                     if (action.action !in setOf("wait", "done", "ask_user")) {
                         // Include every action parameter. In particular, two chess taps on
                         // different squares must never be mistaken for duplicate clicks.
@@ -507,6 +524,7 @@ class FloatingOverlayService : Service() {
                         }
                         "done" -> {
                             SettingsStore(this@FloatingOverlayService).rememberCompletedTask(goal)
+                            SettingsStore(this@FloatingOverlayService).clearActiveTask()
                             showStatus(action.message.ifBlank { "Task completed and saved to memory." })
                             finished = true
                         }
