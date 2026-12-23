@@ -58,6 +58,8 @@ class FloatingOverlayService : Service() {
     private var overlayParams: WindowManager.LayoutParams? = null
     private var activeAgent: AgentLoop? = null
     private var compactMode = false
+    private var listeningEnabled = false
+    private var commandInputView: EditText? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
@@ -67,6 +69,9 @@ class FloatingOverlayService : Service() {
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createOverlay()
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            startVoiceCapture()
+        }
     }
 
     private fun buildNotification(): Notification {
@@ -86,7 +91,7 @@ class FloatingOverlayService : Service() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = roundedSurface(0xF20B111A.toInt(), 0xFF55D6BE.toInt(), 30f)
+            background = roundedSurface(0xF20B1728.toInt(), 0xFF72C9FF.toInt(), 30f)
             elevation = dp(12).toFloat()
         }
         val header = LinearLayout(this).apply {
@@ -98,7 +103,7 @@ class FloatingOverlayService : Service() {
             text = "SkyDive"
             textSize = 19f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            setTextColor(0xFF65E6CF.toInt())
+            setTextColor(0xFF9AD9FF.toInt())
         })
         brandBlock.addView(TextView(this).apply {
             text = "VOICE • PHONE • WEB AGENT"
@@ -138,6 +143,7 @@ class FloatingOverlayService : Service() {
             setPadding(dp(12), 0, dp(10), 0)
             background = roundedSurface(0xFF111B27.toInt(), 0xFF344354.toInt(), 14f)
         }
+        commandInputView = commandInput
         commandInput.setOnTouchListener { view, event ->
             if (event.action == MotionEvent.ACTION_DOWN) {
                 setOverlayFocusable(true)
@@ -166,19 +172,13 @@ class FloatingOverlayService : Service() {
             styleAction(this)
             setOnClickListener {
                 speech?.stopSpeaking()
-                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    showStatus("Grant microphone permission in Android settings")
-                } else {
+                if (listeningEnabled) {
+                    listeningEnabled = false
                     voice?.stop()
-                    voice = VoiceController(this@FloatingOverlayService, { partial ->
-                        statusView?.text = partial
-                    }, { finalText ->
-                        commandInput.setText(finalText)
-                        commandInput.clearFocus()
-                        hideOverlayKeyboard(commandInput)
-                        setOverlayFocusable(false)
-                        handleCommand(finalText)
-                    }, { error -> showStatus(error) }).also { it.start(SettingsStore(this@FloatingOverlayService).load().language) }
+                    voice = null
+                    showStatus("Voice listening paused")
+                } else {
+                    startVoiceCapture(commandInput)
                 }
             }
         })
@@ -220,20 +220,68 @@ class FloatingOverlayService : Service() {
 
         val prefs = getSharedPreferences("overlay_layout", MODE_PRIVATE)
         val params = WindowManager.LayoutParams(
-            dp(340),
+            (resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(dp(280)),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = prefs.getInt("x", 24).coerceAtLeast(0)
-            y = prefs.getInt("y", 12).coerceAtLeast(0)
+            x = dp(12)
+            y = dp(8)
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
         overlayParams = params
         windowManager.addView(panel, params)
         root = panel
+    }
+
+    private fun startVoiceCapture(target: EditText? = commandInputView) {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            showStatus("Grant microphone permission in Android settings")
+            return
+        }
+        listeningEnabled = true
+        voice?.stop()
+        voice = VoiceController(this, { partial ->
+            statusView?.text = if (partial.isBlank()) "Listening • ▂▄▆█▆▄" else "Listening: $partial"
+        }, { finalText ->
+            target?.setText(finalText)
+            target?.clearFocus()
+            if (target != null) hideOverlayKeyboard(target)
+            setOverlayFocusable(false)
+            showStatus("Heard: $finalText")
+            handleCommand(finalText)
+            serviceScope.launch {
+                delay(650)
+                if (listeningEnabled) startVoiceCapture(target)
+            }
+        }, { error ->
+            if (listeningEnabled) {
+                showStatus(error + " • retrying")
+                serviceScope.launch {
+                    delay(1200)
+                    if (listeningEnabled) startVoiceCapture(target)
+                }
+            }
+        }).also { it.start(SettingsStore(this).load().language) }
+        showStatus("Listening • ▂▄▆█▆▄")
+    }
+
+    private fun hideOverlay() {
+        root?.let { view -> runCatching { windowManager.removeView(view) } }
+        root = null
+        showStatus("SkyDive panel hidden. Voice control remains active; say Open SkyDive to show it.")
+    }
+
+    private fun showOverlay() {
+        if (root != null) return
+        if (!Settings.canDrawOverlays(this)) {
+            showStatus("Allow display over other apps first")
+            return
+        }
+        createOverlay()
+        showStatus("SkyDive is ready • Listening")
     }
 
     private fun cancelCurrentTask() {
@@ -249,6 +297,7 @@ class FloatingOverlayService : Service() {
 
     private fun handleCommand(raw: String) {
         if (raw.isBlank()) return
+        if (raw.trim().equals("open skydive", true) || raw.trim().equals("show skydive", true) || raw.trim().equals("افتح سكاي دايف", true)) { showOverlay(); return }
         when (val command = CommandRouter.route(raw)) {
             is LocalCommand.OpenApp -> {
                 val opened = AppLauncher(this).launch(command.name)
@@ -265,6 +314,8 @@ class FloatingOverlayService : Service() {
             LocalCommand.Home -> runNavigation("home")
             LocalCommand.Recents -> runNavigation("recents")
             LocalCommand.Stop -> cancelCurrentTask()
+            LocalCommand.HideOverlay -> hideOverlay()
+            LocalCommand.ShowOverlay -> showOverlay()
             is LocalCommand.Scroll -> {
                 val ok = SkyAccessibilityService.instance?.scrollScreen(command.direction) == true
                 showStatus(if (ok) "Scrolled" else "Enable Accessibility and open a scrollable screen")
@@ -593,7 +644,7 @@ class FloatingOverlayService : Service() {
     private fun togglePanelSize() {
         val params = overlayParams ?: return
         compactMode = !compactMode
-        params.width = dp(if (compactMode) 250 else 340)
+        params.width = if (compactMode) dp(320) else (resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(dp(280))
         runCatching { root?.let { windowManager.updateViewLayout(it, params) } }
         showStatus(if (compactMode) "Compact panel" else "Expanded panel")
     }
@@ -660,6 +711,7 @@ class FloatingOverlayService : Service() {
         speech = null
         root?.let { runCatching { windowManager.removeView(it) } }
         root = null
+        listeningEnabled = false
         super.onDestroy()
     }
 
