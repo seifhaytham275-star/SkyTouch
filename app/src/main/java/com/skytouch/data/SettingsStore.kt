@@ -56,6 +56,23 @@ class SettingsStore(context: Context) {
 
     fun taskMemory(): String = if (load().memoryEnabled) prefs.getString("taskMemory", "") ?: "" else ""
 
+    fun rememberPreference(note: String) {
+        if (!load().memoryEnabled || note.isBlank()) return
+        val entries = (prefs.getString("userMemory", "") ?: "").lines()
+            .plus(note.trim().take(180)).filter { it.isNotBlank() }.takeLast(20)
+        prefs.edit().putString("userMemory", entries.joinToString("\n")).apply()
+    }
+
+    fun userMemory(): String = if (load().memoryEnabled) prefs.getString("userMemory", "") ?: "" else ""
+
+    fun saveActiveTask(goal: String) {
+        if (goal.isNotBlank()) prefs.edit().putString("activeTask", goal.trim().take(500)).apply()
+    }
+
+    fun activeTask(): String = prefs.getString("activeTask", "") ?: ""
+
+    fun clearActiveTask() { prefs.edit().remove("activeTask").apply() }
+
     fun rememberCompletedTask(goal: String) {
         if (!load().memoryEnabled || goal.isBlank()) return
         val entries = (taskMemory().lines() + "- Completed task: " + goal.trim().take(180)).filter { it.isNotBlank() }.takeLast(8)
