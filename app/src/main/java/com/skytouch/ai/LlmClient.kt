@@ -94,6 +94,8 @@ class LlmClient {
                 !name.contains("image", ignoreCase = true) &&
                 !name.contains("tts", ignoreCase = true)
         }
+        // Prefer stable, generally available Flash models. Preview/experimental
+        // variants are kept as last-resort choices when Google's API exposes them.
         val priority = listOf(
             "gemini-3.8-flash",
             "gemini-3.5-flash",
@@ -174,8 +176,10 @@ class LlmClient {
                 } catch (failure: Throwable) {
                     lastFailure = failure
                     val msg = failure.message.orEmpty()
-                    val retryable = msg.contains("429") || msg.contains("503") ||
-                        msg.contains("RESOURCE_EXHAUSTED", ignoreCase = true) || msg.contains("quota", ignoreCase = true)
+                    val retryable = listOf("429", "500", "502", "503", "504").any(msg::contains) ||
+                        msg.contains("RESOURCE_EXHAUSTED", ignoreCase = true) ||
+                        msg.contains("quota", ignoreCase = true) ||
+                        msg.contains("temporarily unavailable", ignoreCase = true)
                     if (!retryable) throw failure
                 }
             }
