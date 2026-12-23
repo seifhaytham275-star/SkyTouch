@@ -287,8 +287,9 @@ class FloatingOverlayService : Service() {
                 var finished = false
                 var step = 0
                 val maxSteps = SettingsStore(this@FloatingOverlayService).load().maxSteps.coerceIn(1, 20)
-                // A repeated planner action on an unchanged screen is almost always a stuck loop.
-                val executedOnScreen = mutableSetOf<String>()
+                // Count exact repeated actions per unchanged screen. Different taps (different
+                // coordinates) are different actions; tolerate a couple of retries before stopping.
+                val repeatedActionCounts = mutableMapOf<String, Int>()
                 while (!finished && step < maxSteps) {
                     step++
                     val access = SkyAccessibilityService.instance
@@ -298,16 +299,13 @@ class FloatingOverlayService : Service() {
                     val action = agent.plan(goal, screen)
                     statusView?.text = "Step $step: ${action.message.ifBlank { action.action }}"
                     if (action.action !in setOf("wait", "done", "ask_user")) {
-                        val actionKey = listOf(
-                            action.action,
-                            action.nodeId?.toString().orEmpty(),
-                            action.appName.orEmpty(),
-                            action.text.orEmpty(),
-                            action.direction.orEmpty(),
-                            screen
-                        ).joinToString("|")
-                        if (!executedOnScreen.add(actionKey)) {
-                            showStatus("Stopped safely: the same action was requested again on an unchanged screen. Give SkyTouch a clearer next instruction.")
+                        // Include every action parameter. In particular, two chess taps on
+                        // different squares must never be mistaken for duplicate clicks.
+                        val actionKey = action.toString() + "|" + screen
+                        val repeatCount = (repeatedActionCounts[actionKey] ?: 0) + 1
+                        repeatedActionCounts[actionKey] = repeatCount
+                        if (repeatCount > 3) {
+                            showStatus("Paused safely after 3 identical attempts on an unchanged screen. The screen may not be responding.")
                             finished = true
                             continue
                         }
