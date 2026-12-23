@@ -37,6 +37,7 @@ import com.skytouch.voice.AndroidVoice
 import com.skytouch.voice.VoiceController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -59,6 +60,8 @@ class FloatingOverlayService : Service() {
     private var activeAgent: AgentLoop? = null
     private var compactMode = false
     private var listeningEnabled = false
+    private var waveformJob: Job? = null
+    private var partialTranscript = ""
     private var commandInputView: EditText? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -174,6 +177,8 @@ class FloatingOverlayService : Service() {
                 speech?.stopSpeaking()
                 if (listeningEnabled) {
                     listeningEnabled = false
+                    waveformJob?.cancel()
+                    waveformJob = null
                     updateVoiceNotification()
                     voice?.stop()
                     voice = null
@@ -237,6 +242,24 @@ class FloatingOverlayService : Service() {
         root = panel
     }
 
+    private fun startWaveformAnimation() {
+        waveformJob?.cancel()
+        waveformJob = serviceScope.launch {
+            val frames = listOf("▁▃▆█▆▃▁", "▂▅█▇▄▂▁", "▃▇▅█▅▃▂", "▁▄▇▅█▃▁")
+            var frame = 0
+            while (listeningEnabled) {
+                val transcript = partialTranscript
+                statusView?.text = if (transcript.isBlank()) {
+                    "Listening  •  " + frames[frame % frames.size]
+                } else {
+                    "Hearing: " + transcript + "  •  " + frames[frame % frames.size]
+                }
+                frame++
+                delay(180)
+            }
+        }
+    }
+
     private fun updateVoiceNotification() {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(NOTIFICATION_ID, buildNotification())
@@ -249,10 +272,12 @@ class FloatingOverlayService : Service() {
         }
         listeningEnabled = true
         updateVoiceNotification()
+        startWaveformAnimation()
         voice?.stop()
         voice = VoiceController(this, { partial ->
-            statusView?.text = if (partial.isBlank()) "Listening • ▂▄▆█▆▄" else "Listening: $partial"
+            partialTranscript = partial
         }, { finalText ->
+            partialTranscript = ""
             target?.setText(finalText)
             target?.clearFocus()
             if (target != null) hideOverlayKeyboard(target)
@@ -719,6 +744,8 @@ class FloatingOverlayService : Service() {
         root?.let { runCatching { windowManager.removeView(it) } }
         root = null
         listeningEnabled = false
+        waveformJob?.cancel()
+        waveformJob = null
         super.onDestroy()
     }
 
