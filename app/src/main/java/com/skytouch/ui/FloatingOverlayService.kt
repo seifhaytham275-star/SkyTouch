@@ -81,7 +81,7 @@ class FloatingOverlayService : Service() {
         }
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
         return builder.setContentTitle("SkyDive is active")
-            .setContentText("Floating task agent is ready")
+            .setContentText(if (listeningEnabled) "Microphone active • say a command" else "Floating controls are ready")
             .setSmallIcon(R.drawable.ic_drag)
             .setOngoing(true)
             .build()
@@ -174,6 +174,7 @@ class FloatingOverlayService : Service() {
                 speech?.stopSpeaking()
                 if (listeningEnabled) {
                     listeningEnabled = false
+                    updateVoiceNotification()
                     voice?.stop()
                     voice = null
                     showStatus("Voice listening paused")
@@ -236,12 +237,18 @@ class FloatingOverlayService : Service() {
         root = panel
     }
 
+    private fun updateVoiceNotification() {
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(NOTIFICATION_ID, buildNotification())
+    }
+
     private fun startVoiceCapture(target: EditText? = commandInputView) {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             showStatus("Grant microphone permission in Android settings")
             return
         }
         listeningEnabled = true
+        updateVoiceNotification()
         voice?.stop()
         voice = VoiceController(this, { partial ->
             statusView?.text = if (partial.isBlank()) "Listening • ▂▄▆█▆▄" else "Listening: $partial"
