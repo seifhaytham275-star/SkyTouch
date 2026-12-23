@@ -84,8 +84,7 @@ class MainActivity : ComponentActivity() {
         var availableModels by remember { mutableStateOf(emptyList<String>()) }
         var modelMenuExpanded by remember { mutableStateOf(false) }
         var freeTierOnly by remember { mutableStateOf(true) }
-        val freeTierModels = setOf("gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
-        val selectableModels = if (freeTierOnly) availableModels.filter { it in freeTierModels } else availableModels
+        val selectableModels = if (flashOnly) availableModels.filter { it.contains("flash", ignoreCase = true) && !it.contains("image", ignoreCase = true) && !it.contains("tts", ignoreCase = true) } else availableModels
         val scope = rememberCoroutineScope()
         fun currentSettings() = AgentSettings(provider, baseUrl, apiKey, model, language, 20, voiceName, gamingMode, memoryEnabled)
 
@@ -119,7 +118,7 @@ class MainActivity : ComponentActivity() {
 
                 Spacer(Modifier.height(4.dp))
                 Text("AI configuration • إعداد الذكاء الاصطناعي", style = MaterialTheme.typography.titleLarge)
-                Text("Fetch models from your API key. Free-tier labels follow Google pricing; actual access and limits depend on your account.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                Text("Fetch models from your API key. Only models that support generateContent are listed; Flash mode filters to Flash models available to your key.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = provider == Provider.GEMINI, onClick = { provider = Provider.GEMINI }, label = { Text("Gemini") })
                     FilterChip(selected = provider == Provider.OPENAI_COMPAT, onClick = { provider = Provider.OPENAI_COMPAT }, label = { Text("OpenAI compatible") })
@@ -164,14 +163,14 @@ class MainActivity : ComponentActivity() {
                     ) {
                         selectableModels.forEach { candidate ->
                             DropdownMenuItem(
-                                text = { Text(candidate + if (candidate in setOf("gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite")) " • Free tier listed" else "") },
+                                text = { Text(candidate + " • Flash") },
                                 onClick = { model = candidate; modelMenuExpanded = false }
                             )
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = freeTierOnly, onClick = { freeTierOnly = !freeTierOnly }, label = { Text("Free tier only") })
+                    FilterChip(selected = flashOnly, onClick = { flashOnly = !flashOnly }, label = { Text("Flash models only") })
                     OutlinedButton(onClick = {
                         scope.launch {
                             status = "Fetching Gemini models…"
@@ -180,10 +179,10 @@ class MainActivity : ComponentActivity() {
                                     availableModels = it.sortedWith(compareBy<String> {
                                         when (it) { "gemini-helium" -> 0; "gemini-4-hydrogen" -> 1; else -> 2 }
                                     }.thenBy { it })
-                                    status = "Found ${it.size} models supporting generateContent. Free-tier availability is account and quota dependent."
-                                    val freeChoices = availableModels.filter { candidate -> candidate in freeTierModels }
-                                    modelMenuExpanded = (if (freeTierOnly) freeChoices else availableModels).isNotEmpty()
-                                    if (freeTierOnly && model !in freeChoices) model = freeChoices.firstOrNull() ?: model
+                                    status = "Found ${it.size} working Flash models for this API key. Availability and quotas depend on your account."
+                                    val flashChoices = availableModels.filter { candidate -> candidate.contains("flash", ignoreCase = true) && !candidate.contains("image", ignoreCase = true) && !candidate.contains("tts", ignoreCase = true) }
+                                    modelMenuExpanded = (if (flashOnly) flashChoices else availableModels).isNotEmpty()
+                                    if (flashOnly && model !in flashChoices) model = flashChoices.firstOrNull() ?: model
                                     else if (model !in availableModels) model = availableModels.firstOrNull() ?: model
                                 }
                                 .onFailure { status = it.message ?: "Model discovery failed" }
