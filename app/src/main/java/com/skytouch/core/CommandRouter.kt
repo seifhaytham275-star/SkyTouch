@@ -9,6 +9,8 @@ sealed interface LocalCommand {
     data object Stop : LocalCommand
     data object HideOverlay : LocalCommand
     data object ShowOverlay : LocalCommand
+    data class Search(val query: String) : LocalCommand
+    data object ContinueTask : LocalCommand
 }
 
 object CommandRouter {
@@ -41,7 +43,10 @@ object CommandRouter {
             "open skydive", "show skydive", "افتح سكاي دايف", "افتح سكاي دايف" -> return LocalCommand.ShowOverlay
             "scroll down", "انزل تحت", "اسحب لأسفل" -> return LocalCommand.Scroll("down")
             "scroll up", "اطلع فوق", "اسحب لأعلى" -> return LocalCommand.Scroll("up")
+            "continue", "continue task", "resume", "كمل", "كمل المهمة", "استكمل" -> return LocalCommand.ContinueTask
         }
+        val searchPrefix = listOf("search for ", "search ", "ابحث عن ", "دور على ").firstOrNull(s::startsWith)
+        if (searchPrefix != null) return s.removePrefix(searchPrefix).trim().takeIf { it.isNotBlank() }?.let(LocalCommand::Search)
         val prefix = listOf("open ", "افتح ").firstOrNull(s::startsWith) ?: return null
         val appName = s.removePrefix(prefix).trim()
         if (appName.isBlank() || hasCompoundIntent(appName)) return null
