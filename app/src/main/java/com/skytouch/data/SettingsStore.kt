@@ -31,7 +31,9 @@ class SettingsStore(context: Context) {
         provider = runCatching { Provider.valueOf(prefs.getString("provider", "GEMINI")!!) }.getOrDefault(Provider.GEMINI),
         baseUrl = prefs.getString("baseUrl", "https://generativelanguage.googleapis.com") ?: "https://generativelanguage.googleapis.com",
         apiKey = prefs.getString("apiKey", "") ?: "",
-        model = prefs.getString("model", null)?.takeIf { it.contains("flash", ignoreCase = true) } ?: "gemini-3.8-flash",
+        model = prefs.getString("model", null)?.takeIf { saved ->
+            provider == Provider.OPENAI_COMPAT || saved.contains("flash", ignoreCase = true)
+        } ?: "gemini-3.8-flash",
         language = prefs.getString("language", "auto") ?: "auto",
         maxSteps = prefs.getInt("maxSteps", 20).coerceIn(1, 20),
         voiceName = prefs.getString("voiceName", "") ?: "",
