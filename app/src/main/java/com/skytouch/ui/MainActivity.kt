@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
         var availableModels by remember { mutableStateOf(emptyList<String>()) }
         var modelMenuExpanded by remember { mutableStateOf(false) }
         var freeTierOnly by remember { mutableStateOf(true) }
-        val selectableModels = if (flashOnly) availableModels.filter { it.contains("flash", ignoreCase = true) && !it.contains("image", ignoreCase = true) && !it.contains("tts", ignoreCase = true) } else availableModels
+        val selectableModels = availableModels
         val scope = rememberCoroutineScope()
         fun currentSettings() = AgentSettings(provider, baseUrl, apiKey, model, language, 20, voiceName, gamingMode, memoryEnabled)
 
