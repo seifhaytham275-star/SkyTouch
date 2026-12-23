@@ -89,14 +89,20 @@ class LlmClient {
                 pageToken = root.optString("nextPageToken").takeIf { it.isNotBlank() }
             }
         } while (pageToken != null)
+        val flashModels = discovered.filter { name ->
+            name.contains("flash", ignoreCase = true) &&
+                !name.contains("image", ignoreCase = true) &&
+                !name.contains("tts", ignoreCase = true)
+        }
         val priority = listOf(
-            "gemini-helium",
-            "gemini-4-hydrogen",
             "gemini-3.8-flash",
+            "gemini-3.5-flash",
             "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite"
+            "gemini-3.1-flash-lite",
+            "gemini-3.7-flash",
+            "gemini-3.6-flash"
         )
-        discovered.sortedWith(
+        flashModels.sortedWith(
             compareBy<String> { priority.indexOf(it).let { index -> if (index < 0) Int.MAX_VALUE else index } }
                 .thenBy { it }
         )
@@ -133,8 +139,7 @@ class LlmClient {
         val request = if (settings.provider == Provider.GEMINI) {
             val modelId = settings.model.removePrefix("models/")
             val thinkingLevel = when (modelId) {
-                "gemini-helium", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite" -> "MINIMAL"
-                "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash" -> "LOW"
+                "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash" -> "LOW"
                 else -> null
             }
             val generationConfig = JSONObject()
