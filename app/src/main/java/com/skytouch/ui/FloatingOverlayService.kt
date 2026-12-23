@@ -468,16 +468,19 @@ class FloatingOverlayService : Service() {
                         "back", "home", "recents" -> { runNavigation(action.action); delay(140) }
                         "click" -> {
                             if (access?.clickElement(action.nodeId ?: -1) != true) {
-                                showStatus("Could not click that screen control")
+                                showStatus("Click failed. Re-checking the screen and choosing a recovery action…")
                                 actionSucceeded = false
-                                finished = true
+                                agent.recordFailure(action, "Target not clickable or no longer present", screen)
+                                waitForScreenReady()
                             } else waitForScreenReady()
                         }
                         "type" -> {
                             val text = action.text.orEmpty()
                             if (access?.typeText(action.nodeId, text, false) != true) {
-                                showStatus("No safe non-password text field is focused")
+                                showStatus("Typing failed. Re-checking the screen…")
                                 actionSucceeded = false
+                                agent.recordFailure(action, "No safe editable field was available", screen)
+                                waitForScreenReady()
                             } else {
                                 showStatus("Text entered. Checking the next step…")
                                 waitForScreenReady()
@@ -507,9 +510,10 @@ class FloatingOverlayService : Service() {
                         }
                         "scroll" -> {
                             if (access?.scrollScreen(action.direction ?: "down") != true) {
-                                showStatus("No scrollable area found")
+                                showStatus("Scroll failed. Re-checking the screen…")
                                 actionSucceeded = false
-                                finished = true
+                                agent.recordFailure(action, "No scrollable container found", screen)
+                                waitForScreenReady()
                             } else waitForScreenReady()
                         }
                         "download" -> {
