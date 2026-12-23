@@ -7,6 +7,8 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -17,6 +19,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -61,6 +64,7 @@ class FloatingOverlayService : Service() {
     private var compactMode = false
     private var listeningEnabled = false
     private var waveformJob: Job? = null
+    private var waveformView: AudioWaveformView? = null
     private var partialTranscript = ""
     private var commandInputView: EditText? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -93,7 +97,7 @@ class FloatingOverlayService : Service() {
     private fun createOverlay() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setPadding(dp(9), dp(7), dp(9), dp(7))
             background = roundedSurface(0xF20B1728.toInt(), 0xFF72C9FF.toInt(), 30f)
             elevation = dp(12).toFloat()
         }
@@ -104,17 +108,19 @@ class FloatingOverlayService : Service() {
         val brandBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brandBlock.addView(TextView(this).apply {
             text = "SkyDive"
-            textSize = 19f
+            textSize = 15f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(0xFF9AD9FF.toInt())
         })
         brandBlock.addView(TextView(this).apply {
-            text = "VOICE • PHONE • WEB AGENT"
-            textSize = 9f
+            text = "READY"
+            textSize = 8f
             letterSpacing = 0.16f
             setTextColor(0xFF8FA4B8.toInt())
         })
-        header.addView(brandBlock, LinearLayout.LayoutParams(0, dp(46), 1f))
+        header.addView(brandBlock, LinearLayout.LayoutParams(0, dp(34), 1f))
+        waveformView = AudioWaveformView()
+        header.addView(waveformView, LinearLayout.LayoutParams(dp(72), dp(28)).apply { marginEnd = dp(7) })
         header.addView(Button(this).apply {
             text = "MOVE"
             contentDescription = "Drag to move SkyDive"
@@ -127,10 +133,9 @@ class FloatingOverlayService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        actionRow.addView(Button(this).apply { text = "Size"; styleAction(this); setOnClickListener { togglePanelSize() } }, weightedButtonParams())
         actionRow.addView(Button(this).apply { text = "Back"; styleAction(this); setOnClickListener { runNavigation("back") } }, weightedButtonParams())
         actionRow.addView(Button(this).apply { text = "Home"; styleAction(this); setOnClickListener { runNavigation("home") } }, weightedButtonParams())
-        actionRow.addView(Button(this).apply { text = "Cancel task"; styleAction(this, danger = true); setOnClickListener { cancelCurrentTask() } }, weightedButtonParams())
+        actionRow.addView(Button(this).apply { text = "Cancel"; styleAction(this, danger = true); setOnClickListener { cancelCurrentTask() } }, weightedButtonParams())
         panel.addView(actionRow)
 
         val commandRow = LinearLayout(this).apply {
@@ -157,7 +162,7 @@ class FloatingOverlayService : Service() {
         commandInput.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) setOverlayFocusable(false)
         }
-        commandRow.addView(commandInput, LinearLayout.LayoutParams(0, 52, 1f))
+        commandRow.addView(commandInput, LinearLayout.LayoutParams(0, dp(38), 1f))
         commandRow.addView(Button(this).apply {
             text = "GO"
             styleAction(this, primary = true)
@@ -171,7 +176,7 @@ class FloatingOverlayService : Service() {
             }
         })
         commandRow.addView(Button(this).apply {
-            text = "MIC"
+            text = "Mic"
             styleAction(this)
             setOnClickListener {
                 speech?.stopSpeaking()
@@ -189,11 +194,11 @@ class FloatingOverlayService : Service() {
             }
         })
         commandRow.addView(Button(this).apply {
-            text = "VOICE ON"
+            text = "Voice"
             styleAction(this)
             setOnClickListener {
                 voiceOutputEnabled = !voiceOutputEnabled
-                text = if (voiceOutputEnabled) "VOICE ON" else "VOICE OFF"
+                text = if (voiceOutputEnabled) "Voice" else "Muted"
                 if (!voiceOutputEnabled) speech?.stopSpeaking()
                 showStatus(if (voiceOutputEnabled) "Voice output enabled" else "Voice output disabled")
             }
@@ -202,8 +207,8 @@ class FloatingOverlayService : Service() {
         statusView = TextView(this).apply {
             text = "Ready • جاهز"
             setTextColor(0xFFB8C7D6.toInt())
-            textSize = 12f
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            textSize = 10f
+            setPadding(dp(9), dp(5), dp(9), dp(5))
             background = roundedSurface(0xFF14202D.toInt(), 0xFF293B4D.toInt(), 12f)
         }
         panel.addView(statusView)
@@ -226,7 +231,7 @@ class FloatingOverlayService : Service() {
 
         val prefs = getSharedPreferences("overlay_layout", MODE_PRIVATE)
         val params = WindowManager.LayoutParams(
-            (resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(dp(280)),
+            (resources.displayMetrics.widthPixels - dp(32)).coerceAtMost(dp(360)).coerceAtLeast(dp(280)),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
@@ -242,22 +247,8 @@ class FloatingOverlayService : Service() {
         root = panel
     }
 
-    private fun startWaveformAnimation() {
-        waveformJob?.cancel()
-        waveformJob = serviceScope.launch {
-            val frames = listOf("▁▃▆█▆▃▁", "▂▅█▇▄▂▁", "▃▇▅█▅▃▂", "▁▄▇▅█▃▁")
-            var frame = 0
-            while (listeningEnabled) {
-                val transcript = partialTranscript
-                statusView?.text = if (transcript.isBlank()) {
-                    "Listening  •  " + frames[frame % frames.size]
-                } else {
-                    "Hearing: " + transcript + "  •  " + frames[frame % frames.size]
-                }
-                frame++
-                delay(180)
-            }
-        }
+    private fun updateAudioLevel(level: Float) {
+        waveformView?.setAudioLevel(level)
     }
 
     private fun updateVoiceNotification() {
@@ -272,7 +263,7 @@ class FloatingOverlayService : Service() {
         }
         listeningEnabled = true
         updateVoiceNotification()
-        startWaveformAnimation()
+        updateAudioLevel(0f)
         voice?.stop()
         voice = VoiceController(this, { partial ->
             partialTranscript = partial
@@ -296,8 +287,10 @@ class FloatingOverlayService : Service() {
                     if (listeningEnabled) startVoiceCapture(target)
                 }
             }
+        }, { level ->
+            updateAudioLevel(level)
         }).also { it.start(SettingsStore(this).load().language) }
-        showStatus("Listening • ▂▄▆█▆▄")
+        showStatus("Listening…")
     }
 
     private fun hideOverlay() {
@@ -676,11 +669,38 @@ class FloatingOverlayService : Service() {
     private fun togglePanelSize() {
         val params = overlayParams ?: return
         compactMode = !compactMode
-        params.width = if (compactMode) dp(320) else (resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(dp(280))
+        params.width = if (compactMode) dp(300) else (resources.displayMetrics.widthPixels - dp(32)).coerceAtMost(dp(360)).coerceAtLeast(dp(280))
         runCatching { root?.let { windowManager.updateViewLayout(it, params) } }
         showStatus(if (compactMode) "Compact panel" else "Expanded panel")
     }
 
+
+    private inner class AudioWaveformView : View(this@FloatingOverlayService) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF79D5FF.toInt()
+            strokeWidth = dp(3).toFloat()
+            strokeCap = Paint.Cap.ROUND
+        }
+        private var level = 0f
+        private val factors = floatArrayOf(0.28f, 0.52f, 0.82f, 1f, 0.82f, 0.52f, 0.28f)
+
+        fun setAudioLevel(rmsDb: Float) {
+            level = ((rmsDb + 2f) / 14f).coerceIn(0.08f, 1f)
+            postInvalidateOnAnimation()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val center = height / 2f
+            val step = (width - dp(12)).toFloat() / (factors.size - 1)
+            for (i in factors.indices) {
+                val amplitude = (0.12f + level * factors[i]).coerceIn(0.12f, 1f)
+                val half = (height * 0.42f * amplitude).coerceAtLeast(dp(2).toFloat())
+                val x = dp(6) + i * step
+                canvas.drawLine(x, center - half, x, center + half, paint)
+            }
+        }
+    }
 
     private fun roundedSurface(color: Int, strokeColor: Int, radiusDp: Float): GradientDrawable =
         GradientDrawable().apply {
@@ -699,8 +719,8 @@ class FloatingOverlayService : Service() {
             if (primary) 0xFF65E6CF.toInt() else if (danger) 0xFF87515E.toInt() else 0xFF40566B.toInt(),
             12f
         )
-        button.minHeight = dp(40)
-        button.minimumHeight = dp(40)
+        button.minHeight = dp(32)
+        button.minimumHeight = dp(32)
         button.minWidth = dp(0)
         button.minimumWidth = dp(0)
         button.setPadding(dp(10), 0, dp(10), 0)
@@ -708,7 +728,7 @@ class FloatingOverlayService : Service() {
     }
 
     private fun weightedButtonParams(): LinearLayout.LayoutParams =
-        LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) }
+        LinearLayout.LayoutParams(0, dp(32), 1f).apply { marginEnd = dp(5) }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
