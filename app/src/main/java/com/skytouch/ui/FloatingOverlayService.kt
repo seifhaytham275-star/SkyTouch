@@ -72,10 +72,10 @@ class FloatingOverlayService : Service() {
     private fun buildNotification(): Notification {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "SkyFire controls", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "SkyDive controls", NotificationManager.IMPORTANCE_LOW))
         }
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
-        return builder.setContentTitle("SkyFire is active")
+        return builder.setContentTitle("SkyDive is active")
             .setContentText("Floating task agent is ready")
             .setSmallIcon(R.drawable.ic_drag)
             .setOngoing(true)
@@ -95,7 +95,7 @@ class FloatingOverlayService : Service() {
         }
         val brandBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brandBlock.addView(TextView(this).apply {
-            text = "SkyFire"
+            text = "SkyDive"
             textSize = 19f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(0xFF65E6CF.toInt())
@@ -109,7 +109,7 @@ class FloatingOverlayService : Service() {
         header.addView(brandBlock, LinearLayout.LayoutParams(0, dp(46), 1f))
         header.addView(Button(this).apply {
             text = "MOVE"
-            contentDescription = "Drag to move SkyFire"
+            contentDescription = "Drag to move SkyDive"
             styleAction(this)
             setOnTouchListener { _, event -> handlePanelDrag(event); true }
         })
@@ -130,7 +130,7 @@ class FloatingOverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val commandInput = EditText(this).apply {
-            hint = "Tell SkyFire what to do…"
+            hint = "Tell SkyDive what to do…"
             setSingleLine(true)
             setTextColor(-1)
             setHintTextColor(0xFF8FA4B8.toInt())
@@ -239,7 +239,7 @@ class FloatingOverlayService : Service() {
     private fun cancelCurrentTask() {
         val agent = activeAgent
         if (agent == null) {
-            showStatus("No active task to cancel. SkyFire is still ready.")
+            showStatus("No active task to cancel. SkyDive is still ready.")
             return
         }
         activeAgent = null
@@ -275,7 +275,7 @@ class FloatingOverlayService : Service() {
 
     private fun runAgentTask(goal: String) {
         if (SkyAccessibilityService.instance == null) {
-            showStatus("Enable SkyFire Accessibility first so I can read and control app screens.")
+            showStatus("Enable SkyDive Accessibility first so I can read and control app screens.")
             return
         }
         showStatus("Agent is planning…")
@@ -416,7 +416,7 @@ class FloatingOverlayService : Service() {
                             finished = true
                         }
                         "create_pdf" -> {
-                            val name = PdfCreator(this@FloatingOverlayService).create(action.message.ifBlank { "SkyFire Report" }, action.text.orEmpty())
+                            val name = PdfCreator(this@FloatingOverlayService).create(action.message.ifBlank { "SkyDive Report" }, action.text.orEmpty())
                             showStatus("PDF saved to Downloads: $name")
                             finished = true
                         }
@@ -462,7 +462,7 @@ class FloatingOverlayService : Service() {
         suspendCancellableCoroutine { continuation ->
             val dialog = AlertDialog.Builder(this)
                 .setTitle("Confirm irreversible action")
-                .setMessage("SkyFire is about to perform: ${action.action}\n${action.reason}\n\nContinue?")
+                .setMessage("SkyDive is about to perform: ${action.action}\n${action.reason}\n\nContinue?")
                 .setPositiveButton("Confirm") { _, _ ->
                     if (continuation.isActive) continuation.resume(true)
                 }
@@ -537,7 +537,7 @@ class FloatingOverlayService : Service() {
             showStatus("Could not open Google Play. Check your internet connection.")
             return
         }
-        showStatus("Google Play opened. Install the app there; SkyFire will check when you return.")
+        showStatus("Google Play opened. Install the app there; SkyDive will check when you return.")
         serviceScope.launch {
             var installed = false
             for (attempt in 0 until 120) {
@@ -555,7 +555,7 @@ class FloatingOverlayService : Service() {
                 if (opened) goal?.let { runAgentTask(it) }
                 else showStatus("Installed, but could not launch " + app + " automatically.")
             } else {
-                showStatus("Installation was not detected. You can ask SkyFire to try again.")
+                showStatus("Installation was not detected. You can ask SkyDive to try again.")
             }
         }
     }
