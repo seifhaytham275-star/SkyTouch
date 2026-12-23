@@ -113,14 +113,10 @@ class LlmClient {
     suspend fun testConfiguration(settings: AgentSettings): String = withContext(Dispatchers.IO) {
         require(settings.apiKey.isNotBlank()) { "Add an API key in Settings first." }
         if (settings.provider == Provider.GEMINI) {
-            val payload = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts",
-                JSONArray().put(JSONObject().put("text", "Reply with exactly: OK")))))
-                .put("generationConfig", JSONObject().put("maxOutputTokens", 8))
-            client.newCall(geminiRequest(settings, "POST", "models/${settings.model.removePrefix("models/")}:generateContent", payload.toString())).execute().use { response ->
-                val raw = response.body?.string().orEmpty()
-                if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
-                "Connection successful • ${settings.model}"
-            }
+            // Exercise the same Flash selection and quota-fallback path used by real tasks.
+            complete(settings, """{"health_check":"Reply with exactly OK"}""")
+            "Connection successful • Gemini Flash routing ready"
+
         } else {
             val url = (settings.baseUrl.trimEnd('/') + "/v1/chat/completions").toHttpUrl()
             val payload = JSONObject().put("model", settings.model).put("messages",
