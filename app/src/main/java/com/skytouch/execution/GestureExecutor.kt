@@ -5,7 +5,6 @@ import android.graphics.Path
 
 class GestureExecutor(private val service: SkyAccessibilityService) {
     fun tap(x: Float, y: Float): Boolean {
-        VisibleCursor.show(service, x, y, true)
         val path = Path().apply { moveTo(x, y) }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 80))
@@ -14,8 +13,6 @@ class GestureExecutor(private val service: SkyAccessibilityService) {
     }
 
     fun swipe(x: Float, y: Float, endX: Float, endY: Float): Boolean {
-        VisibleCursor.show(service, x, y, false)
-        VisibleCursor.moveTo(service, endX, endY)
         val path = Path().apply { moveTo(x, y); lineTo(endX, endY) }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 350))
