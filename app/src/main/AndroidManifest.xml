@@ -14,7 +14,7 @@
     <application
         android:name=".SkyFireApp"
         android:allowBackup="false"
-        android:label="SkyFire"
+        android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.SkyFire"
         android:usesCleartextTraffic="false">
@@ -30,7 +30,7 @@
             android:name=".execution.SkyAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true"
-            android:label="SkyFire Navigation Access">
+            android:label="SkyDive Navigation Access">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
