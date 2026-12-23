@@ -12,11 +12,11 @@
         </intent>
     </queries>
     <application
-        android:name=".SkyTouchApp"
+        android:name=".SkyFireApp"
         android:allowBackup="false"
-        android:label="SkyTouch"
+        android:label="SkyFire"
         android:supportsRtl="true"
-        android:theme="@style/Theme.SkyTouch"
+        android:theme="@style/Theme.SkyFire"
         android:usesCleartextTraffic="false">
         <activity
             android:name=".ui.MainActivity"
@@ -30,7 +30,7 @@
             android:name=".execution.SkyAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true"
-            android:label="SkyTouch Navigation Access">
+            android:label="SkyFire Navigation Access">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
