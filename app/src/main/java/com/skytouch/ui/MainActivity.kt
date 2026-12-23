@@ -170,7 +170,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = flashOnly, onClick = { flashOnly = !flashOnly }, label = { Text("Flash models only") })
                     OutlinedButton(onClick = {
                         scope.launch {
                             status = "Fetching Gemini models…"
@@ -181,9 +180,8 @@ class MainActivity : ComponentActivity() {
                                     }.thenBy { it })
                                     status = "Found ${it.size} working Flash models for this API key. Availability and quotas depend on your account."
                                     val flashChoices = availableModels.filter { candidate -> candidate.contains("flash", ignoreCase = true) && !candidate.contains("image", ignoreCase = true) && !candidate.contains("tts", ignoreCase = true) }
-                                    modelMenuExpanded = (if (flashOnly) flashChoices else availableModels).isNotEmpty()
-                                    if (flashOnly && model !in flashChoices) model = flashChoices.firstOrNull() ?: model
-                                    else if (model !in availableModels) model = availableModels.firstOrNull() ?: model
+                                    modelMenuExpanded = flashChoices.isNotEmpty()
+                                    if (model !in flashChoices) model = flashChoices.firstOrNull() ?: model
                                 }
                                 .onFailure { status = it.message ?: "Model discovery failed" }
                         }
