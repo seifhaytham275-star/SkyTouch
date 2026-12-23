@@ -13,6 +13,7 @@ sealed interface LocalCommand {
     data object ContinueTask : LocalCommand
     data object ClearMemory : LocalCommand
     data object TaskStatus : LocalCommand
+    data class Remember(val note: String) : LocalCommand
 }
 
 object CommandRouter {
@@ -49,6 +50,8 @@ object CommandRouter {
             "forget memory", "clear memory", "امسح الذاكرة", "امسح الميموري" -> return LocalCommand.ClearMemory
             "task status", "status", "حالة المهمة", "حالة التاسك" -> return LocalCommand.TaskStatus
         }
+        val rememberPrefix = listOf("remember ", "save memory ", "افتكر ", "احفظ ").firstOrNull(s::startsWith)
+        if (rememberPrefix != null) return s.removePrefix(rememberPrefix).trim().takeIf { it.isNotBlank() }?.let(LocalCommand::Remember)
         val searchPrefix = listOf("search for ", "search ", "ابحث عن ", "دور على ").firstOrNull(s::startsWith)
         if (searchPrefix != null) return s.removePrefix(searchPrefix).trim().takeIf { it.isNotBlank() }?.let(LocalCommand::Search)
         val prefix = listOf("open ", "افتح ").firstOrNull(s::startsWith) ?: return null
