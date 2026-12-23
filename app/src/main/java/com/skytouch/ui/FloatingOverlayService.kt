@@ -64,6 +64,7 @@ class FloatingOverlayService : Service() {
     private var compactMode = false
     private var listeningEnabled = false
     private var waveformJob: Job? = null
+    private var voiceRestartJob: Job? = null
     private var waveformView: AudioWaveformView? = null
     private var partialTranscript = ""
     private var commandInputView: EditText? = null
@@ -184,6 +185,8 @@ class FloatingOverlayService : Service() {
                     listeningEnabled = false
                     waveformJob?.cancel()
                     waveformJob = null
+                    voiceRestartJob?.cancel()
+                    voiceRestartJob = null
                     updateVoiceNotification()
                     voice?.stop()
                     voice = null
@@ -275,22 +278,24 @@ class FloatingOverlayService : Service() {
             setOverlayFocusable(false)
             showStatus("Heard: $finalText")
             handleCommand(finalText)
-            serviceScope.launch {
-                delay(650)
-                if (listeningEnabled) startVoiceCapture(target)
-            }
+            scheduleVoiceRestart(650, target)
         }, { error ->
             if (listeningEnabled) {
                 showStatus(error + " • retrying")
-                serviceScope.launch {
-                    delay(1200)
-                    if (listeningEnabled) startVoiceCapture(target)
-                }
+                scheduleVoiceRestart(1200, target)
             }
         }, { level ->
             updateAudioLevel(level)
         }).also { it.start(SettingsStore(this).load().language) }
         showStatus("Listening…")
+    }
+
+    private fun scheduleVoiceRestart(waitMs: Long, target: EditText?) {
+        voiceRestartJob?.cancel()
+        voiceRestartJob = serviceScope.launch {
+            delay(waitMs)
+            if (listeningEnabled) startVoiceCapture(target)
+        }
     }
 
     private fun hideOverlay() {
@@ -766,6 +771,8 @@ class FloatingOverlayService : Service() {
         listeningEnabled = false
         waveformJob?.cancel()
         waveformJob = null
+        voiceRestartJob?.cancel()
+        voiceRestartJob = null
         super.onDestroy()
     }
 
