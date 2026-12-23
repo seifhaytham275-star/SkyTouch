@@ -55,6 +55,8 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
                     LocalCommand.Recents -> AgentAction("recents", message = "Showing recent apps")
                     is LocalCommand.Scroll -> AgentAction("scroll", direction = local.direction, message = "Scrolling")
                     LocalCommand.Stop -> AgentAction("done", message = "Stopped")
+                    LocalCommand.HideOverlay -> AgentAction("done", message = "Hide the floating panel")
+                    LocalCommand.ShowOverlay -> AgentAction("done", message = "Show the floating panel")
                 }
                 history.add("step=$actionCount action=${action.action} result=dispatched")
                 return action
