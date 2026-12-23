@@ -61,11 +61,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = SettingsStore(this)
-        setContent { SkyTouchScreen() }
+        setContent { SkyFireScreen() }
     }
 
     @Composable
-    private fun SkyTouchScreen() {
+    private fun SkyFireScreen() {
         val initial = remember { store.load() }
         var provider by remember { mutableStateOf(initial.provider) }
         var baseUrl by remember { mutableStateOf(initial.baseUrl) }
@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("SkyTouch", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF55D6BE))
+                Text("SkyFire", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF55D6BE))
                 Text("Local-first phone navigation • تحكم محلي بالموبايل", color = Color.LightGray)
                 Text("Permissions • الأذونات", style = MaterialTheme.typography.titleLarge)
                 Button(onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
@@ -196,7 +196,7 @@ class MainActivity : ComponentActivity() {
                 OutlinedTextField(value = voiceName, onValueChange = { voiceName = it; previewVoice.selectVoice(it) }, label = { Text("Preferred installed voice name") }, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { installedVoices = previewVoice.availableVoiceNames(); showVoicePicker = installedVoices.isNotEmpty(); status = if (installedVoices.isEmpty()) "No matching voices are ready yet. Try refresh again after the TTS engine initializes." else "Found ${installedVoices.size} installed voices" }, modifier = Modifier.weight(1f)) { Text("Refresh voices") }
-                    OutlinedButton(onClick = { previewVoice.selectVoice(voiceName); previewVoice.speak(if (language.startsWith("ar")) "مرحباً، هذا اختبار صوت سكاي تاتش." else "Hello. This is a SkyTouch voice test.") }) { Text("Preview") }
+                    OutlinedButton(onClick = { previewVoice.selectVoice(voiceName); previewVoice.speak(if (language.startsWith("ar")) "مرحباً، هذا اختبار صوت سكاي تاتش." else "Hello. This is a SkyFire voice test.") }) { Text("Preview") }
                 }
                 Button(
                     onClick = {
