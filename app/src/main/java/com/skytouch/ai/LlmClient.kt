@@ -19,9 +19,9 @@ class LlmClient {
 
     companion object {
         private val sharedClient = OkHttpClient.Builder()
-            .callTimeout(30, TimeUnit.SECONDS)
-            .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(25, TimeUnit.SECONDS)
+            .callTimeout(60, TimeUnit.SECONDS)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
             .build()
     }
 
@@ -136,42 +136,50 @@ class LlmClient {
 
     suspend fun complete(settings: AgentSettings, prompt: String): String = withContext(Dispatchers.IO) {
         require(settings.apiKey.isNotBlank()) { "Add an API key in Settings first." }
-        val request = if (settings.provider == Provider.GEMINI) {
-            val modelId = settings.model.removePrefix("models/")
-            val thinkingLevel = when (modelId) {
-                "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash" -> "LOW"
-                else -> null
-            }
-            val generationConfig = JSONObject()
-                .put("responseMimeType", "application/json")
-                .put("maxOutputTokens", 256)
-            if (thinkingLevel != null) {
-                generationConfig.put("thinkingConfig", JSONObject().put("thinkingLevel", thinkingLevel))
-            }
-            val payload = JSONObject()
-                .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-                .put("generationConfig", generationConfig)
-            geminiRequest(settings, "POST", "models/${settings.model.removePrefix("models/")}:generateContent", payload.toString())
-        } else {
-            val payload = JSONObject()
-                .put("model", settings.model)
+        if (settings.provider != Provider.GEMINI) {
+            val payload = JSONObject().put("model", settings.model)
                 .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
                 .put("response_format", JSONObject().put("type", "json_object"))
-            Request.Builder().url(settings.baseUrl.trimEnd('/') + "/v1/chat/completions")
+            val request = Request.Builder().url(settings.baseUrl.trimEnd('/') + "/v1/chat/completions")
                 .header("Authorization", "Bearer ${settings.apiKey}")
                 .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
-        }
-        client.newCall(request).execute().use { response ->
-            val raw = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
-            val json = JSONObject(raw)
-            if (settings.provider == Provider.GEMINI) {
-                json.getJSONArray("candidates").getJSONObject(0)
-                    .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
-            } else {
-                json.getJSONArray("choices").getJSONObject(0)
-                    .getJSONObject("message").getString("content")
+            client.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
+                JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
             }
+        } else {
+            val discovered = runCatching { listGeminiModels(settings) }.getOrDefault(emptyList())
+            val candidates = (listOf(settings.model.removePrefix("models/")) + discovered)
+                .filter { it.contains("flash", ignoreCase = true) }.distinct().take(5)
+                .ifEmpty { listOf(settings.model.removePrefix("models/")) }
+            var lastFailure: Throwable? = null
+            var answer: String? = null
+            for (modelId in candidates) {
+                val config = JSONObject().put("responseMimeType", "application/json").put("maxOutputTokens", 1024)
+                if (modelId in listOf("gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash")) {
+                    config.put("thinkingConfig", JSONObject().put("thinkingLevel", "LOW"))
+                }
+                val payload = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+                    .put("generationConfig", config)
+                val request = geminiRequest(settings, "POST", "models/$modelId:generateContent", payload.toString())
+                try {
+                    answer = client.newCall(request).execute().use { response ->
+                        val raw = response.body?.string().orEmpty()
+                        if (!response.isSuccessful) throw IllegalStateException(errorMessage(response.code, raw))
+                        JSONObject(raw).getJSONArray("candidates").getJSONObject(0)
+                            .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
+                    }
+                    break
+                } catch (failure: Throwable) {
+                    lastFailure = failure
+                    val msg = failure.message.orEmpty()
+                    val retryable = msg.contains("429") || msg.contains("503") ||
+                        msg.contains("RESOURCE_EXHAUSTED", ignoreCase = true) || msg.contains("quota", ignoreCase = true)
+                    if (!retryable) throw failure
+                }
+            }
+            answer ?: throw (lastFailure ?: IllegalStateException("No compatible Gemini Flash model is available."))
         }
     }
 }
