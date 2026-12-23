@@ -65,6 +65,8 @@ class SettingsStore(context: Context) {
 
     fun userMemory(): String = if (load().memoryEnabled) prefs.getString("userMemory", "") ?: "" else ""
 
+    fun clearUserMemory() { prefs.edit().remove("userMemory").remove("taskMemory").apply() }
+
     fun saveActiveTask(goal: String) {
         if (goal.isNotBlank()) prefs.edit().putString("activeTask", goal.trim().take(500)).apply()
     }
