@@ -23,6 +23,10 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
         }
     }
 
+    fun recordFailure(action: AgentAction, reason: String, screen: String) {
+        history.add("result=failed step=" + actionCount + " action=" + action.action + " reason=" + reason.take(240) + " screen=" + screen.take(800))
+    }
+
     fun stop() {
         job?.cancel()
         job = null
@@ -76,6 +80,8 @@ class AgentLoop(private val store: SettingsStore, private val onStatus: (String)
             appendLine("STEP: $actionCount")
             appendLine("PERSISTENT TASK MEMORY:")
             appendLine(store.taskMemory().ifBlank { "No saved task history." })
+            appendLine("USER PREFERENCES AND PROJECT MEMORY:")
+            appendLine(store.userMemory().ifBlank { "No saved preferences yet." })
             appendLine("GAMING MODE: ${if (settings.gamingMode) "ON" else "OFF"}")
             appendLine("COMPLETED ACTION HISTORY:")
             history.forEach { appendLine(it) }
