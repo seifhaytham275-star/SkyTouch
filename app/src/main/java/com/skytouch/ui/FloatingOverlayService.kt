@@ -365,6 +365,10 @@ class FloatingOverlayService : Service() {
                 showStatus("Saved preferences and task history cleared.")
             }
             LocalCommand.TaskStatus -> showStatus(if (activeAgent == null) "No task is running." else "Task is running. Check the current step above.")
+            is LocalCommand.Remember -> {
+                SettingsStore(this).rememberPreference(command.note)
+                showStatus("Saved to long-term memory.")
+            }
             null -> runAgentTask(raw)
         }
     }
