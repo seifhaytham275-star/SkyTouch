@@ -17,7 +17,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Visible, non-interactive pointer for SkyTouch's own automated actions.
+ * Visible, non-interactive pointer for SkyDive's own automated actions.
  * The real input continues to be dispatched through AccessibilityService.
  */
 object VisibleCursor {

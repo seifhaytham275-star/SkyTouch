@@ -28,6 +28,8 @@ class UiTreeReader:
                                     "enabled": enabled,
                                     "visible": True
                                 })
+                        except Exception:
+                            continue
                     if len(items) >= limit: break
                 except Exception:
                     continue

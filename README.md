@@ -1,55 +1,61 @@
-# SkyTouch
+# SkyDive
 
-Native Android task agent built with Kotlin and Jetpack Compose. SkyTouch accepts Arabic and English text/voice commands and can plan a bounded sequence of actions on the device.
+SkyDive is a personal, local-first task assistant with an Android floating voice interface and a Windows desktop companion. The GitHub repository remains `SkyTouch` and the Android application ID remains `com.skytouch` so existing installs and update paths are preserved.
 
-## Implemented project features
+## Android
 
-- Android API 26+ project, target SDK 35, JDK 17.
-- Local command routing for opening apps, Back, Home, Recents and scrolling.
-- Missing-app workflow: suggests the required app, waits for an explicit Install approval, opens its Google Play listing, checks whether installation completed, then attempts to launch the app and resume the task.
-- User-enabled Android Accessibility Service for visible UI labels and controls.
-- Password values and text currently inside editable fields are excluded from screen context.
-- Screen-aware AI planner with a bounded 8-step execution loop.
-- Accessibility actions for clicking visible controls, typing ordinary text into the focused non-password field, and scrolling.
-- Restricted HTTPS downloads for common documents and media formats; executable/APK downloads are blocked.
-- Local PDF generation in Downloads.
-- Optional Gemini or OpenAI-compatible planning endpoint.
-- Optional ElevenLabs text-to-speech using a configured voice ID and encrypted local API-key storage.
-- Floating controls with a persistent notification and Stop control.
-- GitHub Actions debug APK build.
+- Native Kotlin + Jetpack Compose; Android API 26+; target SDK 35; JDK 17.
+- A compact, draggable, light-blue floating control panel with voice input, audio-level waveform, text commands, Back/Home/Cancel controls, and persistent notification.
+- English and Arabic local commands for launching apps, navigation, searching, task cancellation, and showing/hiding the panel.
+- Screen-aware, multi-step AI planner with bounded execution, failure recovery, and duplicate-action protection.
+- Android Accessibility integration for visible UI structure, clicking, ordinary text entry, and scrolling. Passwords and editable field contents are excluded from model context.
+- Explicit user confirmation for sensitive or irreversible actions; app installation always remains in Android/Google Play UI.
+- HTTPS document/media downloads and local PDF creation.
+- Gemini model discovery and Flash-model selection, plus OpenAI-compatible endpoints. API credentials are encrypted locally.
+- Optional long-term preferences and completed-task memory, stored locally and controlled by a setting.
 
-## Important limitations
+## Windows
 
-- This is an early Android agent, not a clone of any proprietary product. It does not have unrestricted control of every app or guaranteed sub-500ms response times.
-- Current perception uses Android Accessibility UI structure and visible labels, not continuous screenshot/video capture. Apps that expose little accessibility information may not be understood.
-- Android permission prompts and user interaction are required. SkyTouch cannot silently grant itself Accessibility, overlay, microphone, or screen-capture permissions. App installation is handled by Google Play or Android's system UI: after approving inside SkyTouch, the user must still confirm installation in the store. SkyTouch does not silently sideload APKs.
-- Typing is limited to ordinary text in the currently focused, non-password field. Review text before submitting it.
-- Sending messages, publishing, calling, payments, transfers, deletion, authentication secrets, and account/security changes are not automated.
-- AI screen context can contain visible labels from the current app and is sent to the configured AI provider when cloud planning is used. Do not enable cloud planning on private screens. Passwords and editable field contents are filtered locally.
-- Downloads are restricted to HTTPS and common document/media file extensions. A file extension alone does not guarantee a file is safe.
+The `SkyTouch-Windows` directory contains the Windows desktop companion. It uses UI Automation, screen capture, a bounded observe-plan-act-verify loop, Gemini/OpenAI-compatible endpoints, and Arabic/English speech output.
 
 ## Setup
 
-1. Install the APK and open SkyTouch.
-2. Configure a Gemini or OpenAI-compatible API endpoint and key for AI planning.
-3. Optionally configure an ElevenLabs API key and a voice ID for spoken responses. Choose a voice you are authorized to use.
-4. Enable SkyTouch under Android Accessibility settings to allow screen structure reading, clicking, typing, and scrolling.
-5. Grant Display over other apps to use the floating control panel.
-6. Grant microphone permission only if you want voice input.
+### Android
 
-API keys are stored using AndroidX EncryptedSharedPreferences. Never commit API keys to the repository.
+1. Install the debug APK and open SkyDive.
+2. Add a Gemini API key or configure an OpenAI-compatible endpoint in AI configuration.
+3. Enable SkyDive under Android Accessibility settings.
+4. Grant Display over other apps to use the floating panel.
+5. Grant microphone permission only if voice input is wanted.
+6. Start the floating panel. The panel can remain active while switching between apps.
 
-## Build
+### Windows
 
-Run: gradle --no-daemon :app:assembleDebug
+See [`SkyTouch-Windows/README.md`](SkyTouch-Windows/README.md) for Python setup and configuration. API keys are stored in the local `config.json`; keep that file private and do not commit it.
 
-APK output: app/build/outputs/apk/debug/app-debug.apk
+## Build and test
 
-GitHub Actions builds the debug APK on pushes to main, pull requests, and manual dispatch. Download the SkyTouch-debug-apk artifact only from a successful completed workflow.
+```bash
+gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+```
 
-## Defaults
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions runs the Android unit tests before assembling the debug APK and uploads the `SkyDive-debug-apk` artifact.
 
-- Application ID: com.skytouch
-- Minimum Android: 8.0 (API 26)
+For Windows syntax validation:
+
+```bash
+python -m compileall -q SkyTouch-Windows
+```
+
+## Platform and safety boundaries
+
+SkyDive is a user-authorized assistant, not unrestricted remote control. Android requires the user to grant Accessibility, overlay, and microphone permissions. Apps with limited accessibility metadata may not expose enough information to automate reliably. It cannot silently grant permissions, bypass authentication, or silently install APKs. Sending, publishing, purchasing, payments, transfers, calling, deleting, and account/security changes require explicit user control or confirmation. Review text before submitting it. Cloud planning can transmit visible screen context to the configured provider; do not use it on private screens.
+
+## Compatibility identifiers
+
+- Display name: `SkyDive`
+- Android application ID: `com.skytouch` (preserved for compatibility)
+- GitHub repository: `seifhaytham275-star/SkyTouch` (preserved as requested)
+- Minimum Android: 8.0 / API 26
 - Target Android: API 35
 - JVM target: 17

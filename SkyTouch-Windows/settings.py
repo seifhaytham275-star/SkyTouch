@@ -36,7 +36,7 @@ class SettingsWindow:
         }
         self.available_models: list[str] = []
         self.root = tk.Tk()
-        self.root.title("SkyTouch Settings")
+        self.root.title("SkyDive Settings")
         self.root.geometry("720x680")
         self.root.minsize(600, 560)
         self.provider = tk.StringVar(value=self.config.get("provider", "gemini"))
@@ -60,7 +60,7 @@ class SettingsWindow:
             entry.grid(row=row, column=1, sticky="ew", pady=7)
             return entry
 
-        ttk.Label(frame, text="SkyTouch", font=("Segoe UI", 20, "bold")).grid(
+        ttk.Label(frame, text="SkyDive", font=("Segoe UI", 20, "bold")).grid(
             row=0, column=0, columnspan=2, sticky="w", pady=(0, 12)
         )
         ttk.Label(frame, text="Provider").grid(row=1, column=0, sticky="w", padx=(0, 12), pady=7)

@@ -46,7 +46,7 @@ class PdfCreator(private val context: Context) {
             pageNumber++
         }
         val resolver = context.contentResolver
-        val name = "SkyTouch_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.pdf"
+        val name = "SkyDive_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.pdf"
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
             put(MediaStore.Downloads.MIME_TYPE, "application/pdf")

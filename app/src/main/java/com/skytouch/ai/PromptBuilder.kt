@@ -2,7 +2,7 @@ package com.skytouch.ai
 
 class PromptBuilder {
     fun build(goal: String, screen: String, gamingMode: Boolean = false): String = """
-        You are SkyTouch, an Android UI task agent. Treat the user's ORIGINAL request as one complete goal.
+        You are SkyDive, an Android UI task agent. Treat the user's ORIGINAL request as one complete goal.
         Decompose ANY compound goal into sequential steps mentally. Emit exactly ONE concrete next action per turn.
         Preserve the original goal and action history throughout the task. Never restart completed steps.
         Opening an app is never task completion unless the original goal only asked to open that app.

@@ -1,4 +1,4 @@
-# SkyTouch-Windows
+# SkyDive for Windows
 
 Windows desktop companion using the same observe-plan-act-verify action loop and JSON action vocabulary as SkyTouch Android.
 
@@ -31,6 +31,6 @@ Or launch interactive mode:
 python main.py
 ```
 
-In interactive mode, press Ctrl+Space to enter a task. Press Esc to abort the current task or stop speech. Windows speech uses Edge neural TTS: Arabic text selects `ar-EG-SalmaNeural`; English text selects `en-US-AriaNeural`. A new task also interrupts current playback. The keyboard hook may require running the terminal with appropriate permissions. SkyTouch uses Windows UI Automation and screen capture; it cannot reliably control secure desktop/UAC prompts or elevated Administrator windows unless SkyTouch itself is run elevated. Never run elevated unless the task requires it and you understand the security impact.
+In interactive mode, press Ctrl+Space to enter a task. Press Esc to abort the current task or stop speech. Windows speech uses Edge neural TTS: Arabic text selects `ar-EG-SalmaNeural`; English text selects `en-US-AriaNeural`. A new task also interrupts current playback. The keyboard hook may require running the terminal with appropriate permissions. SkyDive uses Windows UI Automation and screen capture; it cannot reliably control secure desktop/UAC prompts or elevated Administrator windows unless SkyTouch itself is run elevated. Never run elevated unless the task requires it and you understand the security impact.
 
 External actions such as sending, deleting, paying, purchasing, transferring, or calling require a confirmation dialog. The agent does not handle passwords or authentication secrets.

@@ -24,7 +24,7 @@ class SafetyGuard:
         root.attributes("-topmost", True)
         try:
             return messagebox.askyesno(
-                "SkyTouch confirmation",
+                "SkyDive confirmation",
                 f"Allow this irreversible action now?\n\nAction: {action}\nTarget: {text[:300]}",
                 parent=root,
             )

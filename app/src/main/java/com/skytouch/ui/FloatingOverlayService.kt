@@ -61,6 +61,7 @@ class FloatingOverlayService : Service() {
     private var pendingInstallGoal: String? = null
     private var overlayParams: WindowManager.LayoutParams? = null
     private var activeAgent: AgentLoop? = null
+    private var taskGeneration: Long = 0
     private var compactMode = false
     private var listeningEnabled = false
     private var waveformJob: Job? = null
@@ -321,10 +322,15 @@ class FloatingOverlayService : Service() {
     private fun cancelCurrentTask() {
         val agent = activeAgent
         if (agent == null) {
+            SettingsStore(this).clearActiveTask()
             showStatus("No active task to cancel. SkyDive is still ready.")
             return
         }
+        // Invalidate the current run before cancelling it so its completion callback
+        // cannot overwrite the status or agent reference of a newer task.
+        taskGeneration += 1
         activeAgent = null
+        SettingsStore(this).clearActiveTask()
         agent.stop()
         showStatus("Task cancelled. Floating controls remain active.")
     }
@@ -374,6 +380,14 @@ class FloatingOverlayService : Service() {
     }
 
     private fun runAgentTask(goal: String) {
+        // Only one agent may control the device at a time. A new task supersedes
+        // the previous task rather than allowing two planners to issue gestures.
+        taskGeneration += 1
+        val generation = taskGeneration
+        activeAgent?.let { previous ->
+            activeAgent = null
+            previous.stop()
+        }
         SettingsStore(this).saveActiveTask(goal)
         if (SkyAccessibilityService.instance == null) {
             showStatus("Enable SkyDive Accessibility first so I can read and control app screens.")
@@ -381,8 +395,12 @@ class FloatingOverlayService : Service() {
         }
         showStatus("Agent is planning…")
         serviceScope.launch {
+            var taskAgent: AgentLoop? = null
             runCatching {
-                val agent = AgentLoop(SettingsStore(this@FloatingOverlayService)) { status -> statusView?.text = status }
+                val agent = AgentLoop(SettingsStore(this@FloatingOverlayService)) { status ->
+                    if (generation == taskGeneration) statusView?.text = status
+                }
+                taskAgent = agent
                 activeAgent = agent
                 agent.attach(kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]!!)
                 var finished = false
@@ -552,13 +570,15 @@ class FloatingOverlayService : Service() {
                     }
                 }
                 if (step >= maxSteps && !finished) showStatus("Paused at the $maxSteps-step task limit. You can continue with a new instruction.")
-                activeAgent = null
+                if (activeAgent === agent) activeAgent = null
             }.onFailure { error ->
-                activeAgent = null
-                if (error is kotlinx.coroutines.CancellationException) {
-                    showStatus("Task cancelled. Floating controls remain active.")
-                } else {
-                    showStatus(error.message ?: "Could not complete this task")
+                taskAgent?.let { if (activeAgent === it) activeAgent = null }
+                if (generation == taskGeneration) {
+                    if (error is kotlinx.coroutines.CancellationException) {
+                        showStatus("Task cancelled. Floating controls remain active.")
+                    } else {
+                        showStatus(error.message ?: "Could not complete this task")
+                    }
                 }
             }
         }

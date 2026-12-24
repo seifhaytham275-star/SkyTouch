@@ -139,7 +139,7 @@ class SkyAccessibilityService : AccessibilityService() {
             if (!verified) {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 val previous = clipboard.primaryClip
-                clipboard.setPrimaryClip(ClipData.newPlainText("SkyTouch input", value))
+                clipboard.setPrimaryClip(ClipData.newPlainText("SkyDive input", value))
                 val pasted = target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
                 // ACTION_PASTE is synchronous; do not block the Accessibility main thread.
                 if (previous != null) clipboard.setPrimaryClip(previous)

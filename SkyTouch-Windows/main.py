@@ -27,7 +27,7 @@ async def run_goal(goal: str, config: dict, abort: asyncio.Event, voice: NeuralV
 
 
 def main():
-    parser = argparse.ArgumentParser(description="SkyTouch Windows task agent")
+    parser = argparse.ArgumentParser(description="SkyDive Windows task agent")
     parser.add_argument("goal", nargs="?", help="Task to perform")
     parser.add_argument("--config", default="config.json")
     parser.add_argument("--settings", action="store_true", help="Open the settings window")
@@ -62,17 +62,17 @@ def main():
         except KeyboardInterrupt:
             stop_current()
         except Exception as error:
-            print(f"SkyTouch error: {error}")
+            print(f"SkyDive error: {error}")
 
     try:
         if args.goal:
             execute(args.goal)
             return
-        print("SkyTouch-Windows ready. Ctrl+Space to enter a task; Esc stops the current task or voice.")
+        print("SkyDive for Windows ready. Ctrl+Space to enter a task; Esc stops the current task or voice.")
         while True:
             keyboard.wait("ctrl+space")
             voice.stop()
-            goal = input("SkyTouch goal> ").strip()
+            goal = input("SkyDive goal> ").strip()
             if goal:
                 execute(goal)
     except KeyboardInterrupt:
