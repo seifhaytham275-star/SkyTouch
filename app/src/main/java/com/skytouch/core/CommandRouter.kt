@@ -27,7 +27,7 @@ object CommandRouter {
         "حساب", "صفحة", "بروفايل", "منشور", "ريل", "ستوري", "عند", "داخل"
     )
 
-    private fun normalize(raw: String) = raw.trim().lowercase().replace(Regex("\\s+"), " ")
+    private fun normalize(raw: String) = raw.trim().replace(Regex("\\s+"), " ")
 
     private fun hasCompoundIntent(value: String): Boolean {
         val words = Regex("[\\p{L}\\p{N}]+").findAll(value).map { it.value }.toSet()
@@ -35,7 +35,8 @@ object CommandRouter {
     }
 
     fun route(raw: String): LocalCommand? {
-        val s = normalize(raw)
+        val normalized = normalize(raw)
+        val s = normalized.lowercase()
         if (s.isBlank()) return null
         when (s) {
             "back", "رجوع", "ارجع", "إرجع", "عودة" -> return LocalCommand.Back
@@ -51,9 +52,9 @@ object CommandRouter {
             "task status", "status", "حالة المهمة", "حالة التاسك" -> return LocalCommand.TaskStatus
         }
         val rememberPrefix = listOf("remember ", "save memory ", "افتكر ", "احفظ ").firstOrNull(s::startsWith)
-        if (rememberPrefix != null) return s.removePrefix(rememberPrefix).trim().takeIf { it.isNotBlank() }?.let(LocalCommand::Remember)
+        if (rememberPrefix != null) return normalized.drop(rememberPrefix.length).trim().takeIf { it.isNotBlank() }?.let(LocalCommand::Remember)
         val searchPrefix = listOf("search for ", "search ", "ابحث عن ", "دور على ").firstOrNull(s::startsWith)
-        if (searchPrefix != null) return s.removePrefix(searchPrefix).trim().takeIf { it.isNotBlank() }?.let(LocalCommand::Search)
+        if (searchPrefix != null) return normalized.drop(searchPrefix.length).trim().takeIf { it.isNotBlank() }?.let(LocalCommand::Search)
         val prefix = listOf("open ", "افتح ").firstOrNull(s::startsWith) ?: return null
         val appName = s.removePrefix(prefix).trim()
         if (appName.isBlank() || hasCompoundIntent(appName)) return null

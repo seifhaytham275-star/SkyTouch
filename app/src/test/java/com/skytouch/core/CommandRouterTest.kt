@@ -26,7 +26,8 @@ class CommandRouterTest {
 
     @Test fun routesSearchAndMemoryCommands() {
         assertEquals(LocalCommand.Search("cats"), CommandRouter.route("search for cats"))
-        assertEquals(LocalCommand.Remember("use Arabic replies"), CommandRouter.route("remember use Arabic replies"))
+        assertEquals(LocalCommand.Search("NASA launch schedule"), CommandRouter.route("search for NASA launch schedule"))
+        assertEquals(LocalCommand.Remember("Use Arabic Replies"), CommandRouter.route("remember Use Arabic Replies"))
     }
 
     @Test fun normalizesWhitespaceAndCase() {
