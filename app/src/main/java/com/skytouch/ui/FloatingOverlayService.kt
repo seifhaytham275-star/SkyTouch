@@ -62,12 +62,9 @@ class FloatingOverlayService : Service() {
     private var overlayParams: WindowManager.LayoutParams? = null
     private var activeAgent: AgentLoop? = null
     private var taskGeneration: Long = 0
-    private var compactMode = false
     private var listeningEnabled = false
-    private var waveformJob: Job? = null
     private var voiceRestartJob: Job? = null
     private var waveformView: AudioWaveformView? = null
-    private var partialTranscript = ""
     private var commandInputView: EditText? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -184,8 +181,6 @@ class FloatingOverlayService : Service() {
                 speech?.stopSpeaking()
                 if (listeningEnabled) {
                     listeningEnabled = false
-                    waveformJob?.cancel()
-                    waveformJob = null
                     voiceRestartJob?.cancel()
                     voiceRestartJob = null
                     updateVoiceNotification()
@@ -235,15 +230,15 @@ class FloatingOverlayService : Service() {
 
         val prefs = getSharedPreferences("overlay_layout", MODE_PRIVATE)
         val params = WindowManager.LayoutParams(
-            (resources.displayMetrics.widthPixels - dp(32)).coerceAtMost(dp(360)).coerceAtLeast(dp(280)),
+            (resources.displayMetrics.widthPixels - dp(24)).coerceAtMost(dp(560)).coerceAtLeast(dp(280)),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = dp(12)
-            y = dp(8)
+            x = prefs.getInt("x", dp(12)).coerceAtLeast(0)
+            y = prefs.getInt("y", dp(8)).coerceAtLeast(0)
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
         overlayParams = params
@@ -274,9 +269,8 @@ class FloatingOverlayService : Service() {
         updateAudioLevel(0f)
         voice?.stop()
         voice = VoiceController(this, { partial ->
-            partialTranscript = partial
+            statusView?.text = if (partial.isBlank()) "Listening…" else "HEARING • ${partial.take(90)}"
         }, { finalText ->
-            partialTranscript = ""
             target?.setText(finalText)
             target?.clearFocus()
             if (target != null) hideOverlayKeyboard(target)
@@ -717,15 +711,6 @@ class FloatingOverlayService : Service() {
         return true
     }
 
-    private fun togglePanelSize() {
-        val params = overlayParams ?: return
-        compactMode = !compactMode
-        params.width = if (compactMode) dp(300) else (resources.displayMetrics.widthPixels - dp(32)).coerceAtMost(dp(360)).coerceAtLeast(dp(280))
-        runCatching { root?.let { windowManager.updateViewLayout(it, params) } }
-        showStatus(if (compactMode) "Compact panel" else "Expanded panel")
-    }
-
-
     private inner class AudioWaveformView : View(this@FloatingOverlayService) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF79D5FF.toInt()
@@ -815,8 +800,6 @@ class FloatingOverlayService : Service() {
         root?.let { runCatching { windowManager.removeView(it) } }
         root = null
         listeningEnabled = false
-        waveformJob?.cancel()
-        waveformJob = null
         voiceRestartJob?.cancel()
         voiceRestartJob = null
         super.onDestroy()
