@@ -27,19 +27,25 @@ class SettingsStore(context: Context) {
     ).also { securePrefs ->
         securePrefs.edit().remove("elevenLabsKey").remove("elevenLabsVoiceId").apply()
     }
-    fun load(): AgentSettings = AgentSettings(
-        provider = runCatching { Provider.valueOf(prefs.getString("provider", "GEMINI")!!) }.getOrDefault(Provider.GEMINI),
-        baseUrl = prefs.getString("baseUrl", "https://generativelanguage.googleapis.com") ?: "https://generativelanguage.googleapis.com",
-        apiKey = prefs.getString("apiKey", "") ?: "",
-        model = prefs.getString("model", null)?.takeIf { saved ->
+    fun load(): AgentSettings {
+        val provider = runCatching {
+            Provider.valueOf(prefs.getString("provider", "GEMINI")!!)
+        }.getOrDefault(Provider.GEMINI)
+        return AgentSettings(
+            provider = provider,
+            baseUrl = prefs.getString("baseUrl", "https://generativelanguage.googleapis.com") ?: "https://generativelanguage.googleapis.com",
+            apiKey = prefs.getString("apiKey", "") ?: "",
+            model = prefs.getString("model", null)?.takeIf { saved ->
             provider == Provider.OPENAI_COMPAT || saved.contains("flash", ignoreCase = true)
         } ?: "gemini-3.8-flash",
-        language = prefs.getString("language", "auto") ?: "auto",
-        maxSteps = prefs.getInt("maxSteps", 20).coerceIn(1, 20),
-        voiceName = prefs.getString("voiceName", "") ?: "",
-        gamingMode = prefs.getBoolean("gamingMode", false),
-        memoryEnabled = prefs.getBoolean("memoryEnabled", true)
-    )
+            language = prefs.getString("language", "auto") ?: "auto",
+            maxSteps = prefs.getInt("maxSteps", 20).coerceIn(1, 20),
+            voiceName = prefs.getString("voiceName", "") ?: "",
+            gamingMode = prefs.getBoolean("gamingMode", false),
+            memoryEnabled = prefs.getBoolean("memoryEnabled", true)
+        )
+    }
+
     fun save(settings: AgentSettings) {
         prefs.edit()
             .putString("provider", settings.provider.name)

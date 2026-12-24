@@ -170,7 +170,7 @@ class SettingsWindow:
                 message = str(error)
                 self.root.after(0, lambda: self._finish_operation_error("Model refresh failed", message))
 
-        threading.Thread(target=worker, name="SkyTouchModelRefresh", daemon=True).start()
+        threading.Thread(target=worker, name="SkyDiveModelRefresh", daemon=True).start()
 
     def _finish_model_refresh(self, models: list[str]):
         priority = {
@@ -210,7 +210,7 @@ class SettingsWindow:
                 message = str(error)
                 self.root.after(0, lambda: self._finish_operation_error("Configuration check failed", message))
 
-        threading.Thread(target=worker, name="SkyTouchConfigurationCheck", daemon=True).start()
+        threading.Thread(target=worker, name="SkyDiveConfigurationCheck", daemon=True).start()
 
     def _finish_configuration_check(self, result: str):
         self._set_busy(False, result)
